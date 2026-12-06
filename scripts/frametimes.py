@@ -132,6 +132,11 @@ def main():
         "gpu_busy_pct": round(statistics.mean(busy), 1) if busy else None,
         "gpu_mhz": round(statistics.mean(clocks)) if clocks else None,
         "gpu_temp_c": round(statistics.mean(temps), 1) if temps else None,
+        # GPU work per frame in millions of cycles: clock x busy / fps. Unlike
+        # fps it still shows a driver change when the game is frame-capped.
+        "gpu_mcyc_per_frame": round(
+            statistics.mean(b * c / 100.0 for b, c in zip(busy, clocks))
+            / (len(iv) / span), 2) if busy else None,
     }
     os.makedirs(a.out, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
