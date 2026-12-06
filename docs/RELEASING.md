@@ -60,7 +60,7 @@ PASS: driver gate satisfied
 Or via CI once the package is on a release/tag:
 
 ```
-Actions → device-test → Run workflow → tag: v26.3.1-a22.4
+Actions → device-test → Run workflow → tag: v26.3.1-a22.5
 ```
 
 **Do not continue if the gate fails.** Record the output in the issue tracker and
@@ -72,8 +72,8 @@ fix the cause; a tag is cheap, a bad release is not.
 git add -A
 git commit -m "Turnip A22 26.3.1: deterministic packaging, debug symbols, device gate"
 git push
-git tag -a v26.3.1-a22.4 -m "Turnip A22 26.3.1 (packaging v2)"
-git push origin v26.3.1-a22.4
+git tag -a v26.3.1-a22.5 -m "Turnip A22 26.3.1 (packaging v2)"
+git push origin v26.3.1-a22.5
 ```
 
 Tags are immutable. If something is wrong after pushing, cut the next tag; never
@@ -84,14 +84,14 @@ move or delete a published one.
 Workflow (rebuilds from the tag, then publishes):
 
 ```bash
-gh workflow run release.yml -f tag=v26.3.1-a22.4
+gh workflow run release.yml -f tag=v26.3.1-a22.5
 gh run watch
 ```
 
 or attach the locally gated artifacts (what was actually tested):
 
 ```bash
-gh release create v26.3.1-a22.4 \
+gh release create v26.3.1-a22.5 \
   dist/turnip-a22-26.3.1.adpkg.zip \
   dist/turnip-a22-26.3.1.debug.zip \
   dist/SHA256SUMS.txt \
@@ -105,9 +105,9 @@ the workflow; for a manual release add it explicitly.
 ## 5. Verify
 
 ```bash
-gh release view v26.3.1-a22.4
+gh release view v26.3.1-a22.5
 # download one asset and compare
-curl -L -o /tmp/a.zip "$(gh release view v26.3.1-a22.4 --json assets -q '.assets[] | select(.name|endswith("turnip-a22-26.3.1.adpkg.zip")) | .url')"
+curl -L -o /tmp/a.zip "$(gh release view v26.3.1-a22.5 --json assets -q '.assets[] | select(.name|endswith("turnip-a22-26.3.1.adpkg.zip")) | .url')"
 sha256sum /tmp/a.zip   # must match SHA256SUMS.txt
 minisign -Vm SHA256SUMS.txt -p minisign.pub   # if signed
 ```

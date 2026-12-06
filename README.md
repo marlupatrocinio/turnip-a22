@@ -44,12 +44,12 @@ should print `Adreno22`; `a22probe` (built by
 [`scripts/device_test.sh`](scripts/device_test.sh) runs a functional check of a package.
 
 **Android version:** the library is built against API 35 (Android 15) and has
-only been tested on Android 15. Older Android versions are untested and may not
-load it.
+only been tested on Android 15. The package declares `minApi` 35, so front-ends
+refuse it on older Android versions.
 
-## Current release: 26.3.1 (a22.4)
+## Current release: 26.3.1 (a22.5)
 
-Mesa 26.3.1 plus four local patches:
+Mesa 26.3.1 plus five local patches:
 
 | Patch | Purpose |
 |---|---|
@@ -57,9 +57,10 @@ Mesa 26.3.1 plus four local patches:
 | `0002` | Build fix: POSIX flex/bison when cross-compiling for Android from Windows |
 | `0003` | Build fix: path separators in freedreno's XML-include check on Windows |
 | `0004` | On A7XX, write render-backend static registers on the BR thread only. Removes the `CP: AHB bus error` interrupts (about 255/s in a measured game) caused by BV-thread writes the hardware rejects. |
+| `0010` | Requests Qualcomm UBWC compression for GPU-only Android buffers, including swapchain images allocated by the Android 15 loader. BOTW (Eden): about 6 % less GPU work per frame. Switch off with `debug.mesa.tu.ubwc.gpu.only=false`. |
 
-No performance tuning is applied; defaults are upstream Mesa's. Release notes:
-[`docs/RELEASE_NOTES_a22.4.md`](docs/RELEASE_NOTES_a22.4.md).
+Apart from 0010, defaults are upstream Mesa's. Release notes:
+[`docs/RELEASE_NOTES_a22.5.md`](docs/RELEASE_NOTES_a22.5.md).
 
 ### Artifacts
 
@@ -76,6 +77,7 @@ front-end's GPU driver manager, then select it:
 
 * **Eden** (tested): *Settings → GPU → Install driver*
 * **GameNative** (tested): container driver settings
+* **Peanuts Native** (tested with Hogwarts Legacy): its custom GPU driver setting
 
 Other AdrenoTools front-ends (e.g. Winlator) use the same package format but
 have not been tested. Restart the front-end fully after switching drivers. The
@@ -85,13 +87,13 @@ storage is modified.
 
 ## Validation
 
-Results for the a22.4 package, measured on the Retroid Pocket G2:
+Results for the a22.5 package, measured on the Retroid Pocket G2:
 
 | Check | Result |
 |---|---|
 | Functional gate ([`scripts/device_test.sh`](scripts/device_test.sh)) | pass - compute 64/64, image clear + resolve 262144/262144 pixels |
 | `dEQP-VK.renderpasses.*` (Vulkan CTS 1.4.7.1, 81,687 cases) | 53,450 Pass, 28,215 NotSupported, 22 Fail |
-| AHB error interrupts under load | 0 (a22.3: about 2,000 per benchmark run) |
+| AHB error interrupts under load | 0 (measured on a22.4; a22.3: about 2,000 per benchmark run) |
 | Play check | BOTW (Eden) and a GameNative title render and run normally |
 
 Only the render-pass group of the Vulkan CTS has been run so far (the full
@@ -106,7 +108,8 @@ In-game measurements (45-150 s captures with
 |---|---|
 | No Man's Sky (GameNative), 720p low | GPU-bound (95-98 % busy). 19-22 FPS after warm-up; repeated runs of the same driver varied by up to ±20 %, so single runs do not separate drivers. An earlier single-run comparison against the stock Qualcomm driver (31.8 vs 29.1 FPS, under different conditions) is in the same document. |
 | Zelda: BOTW (Eden) | CPU-bound in Eden (~62-69 % GPU busy), 28-29 FPS at the game's 30 FPS cap, 7-8 % slow frames; driver changes tested so far stayed within run-to-run noise. |
-| Sleeping Dogs: Definitive Edition benchmark (GameNative) | ~52 FPS, GPU clock limited by temperature (~910 MHz at 85-87 °C). |
+| Hogwarts Legacy (Peanuts Native 0.1.11) | New benchmark title. First session (8.7 min, a22.4 + 0010, driver warning logging on): playable, with short freezes that are probably caused by the logging. A clean capture without logging will be the baseline for future comparisons. |
+| Sleeping Dogs: Definitive Edition benchmark (GameNative) | 52-56 FPS, GPU clock limited by temperature (~910 MHz at 77-87 °C). Mesa renders DXVK/vkd3d games in sysmem mode by default; allowing GMEM (`TU_AUTOTUNE_ALGO=bandwidth`) cost about 35 % more GPU work per frame here. |
 
 ## Build
 
@@ -136,7 +139,7 @@ python scripts/run_deqp.py --driver dist/turnip-a22-26.3.1.adpkg.zip \
 ```
 .github/      CI: build, hardware gate, manual release
 docs/         hardware data, design, build, validation, benchmarks, bug reports
-patches/      Mesa patches (0001-0004 applied; optional/ and diag/ are not released)
+patches/      Mesa patches (0001-0004, 0010 applied; experimental/, optional/, diag/ are not released)
 scripts/      build, packaging, device gate, dEQP runner, frame capture
 tools/probe/  KGSL/Vulkan probe, functional test, benchmarks, GMEM reproducer
 versions.env  pinned Mesa / NDK / glslang versions

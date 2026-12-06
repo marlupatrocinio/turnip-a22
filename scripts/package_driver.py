@@ -28,7 +28,7 @@ PACKAGE_DESCRIPTION = (
     "(SG6275P), Adreno (TM) 22 / gen7-11-0 (chip_id 0x43030b00). Release "
     "build: -O3, ARMv8.6-A ISA, static libc++, stripped."
 )
-PACKAGE_VERSION = "4"
+PACKAGE_VERSION = "5"
 
 # 1980-01-01 is the earliest timestamp a zip can represent; a constant makes the
 # archive byte-for-byte reproducible.
@@ -100,7 +100,7 @@ def main():
         "packageVersion": PACKAGE_VERSION,
         "vendor": "Mesa",
         "driverVersion": args.version,
-        "minApi": 28,
+        "minApi": 35,
         "libraryName": so_name,
     }
     meta_path = os.path.join(stage, "meta.json")
