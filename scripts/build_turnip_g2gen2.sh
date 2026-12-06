@@ -127,10 +127,18 @@ mesa_git() { (cd "$MESA_SRC" && GIT_CEILING_DIRECTORIES="$(dirname "$MESA_SRC")"
 # builds; never set it for a release, and give such builds their own MESA_SRC.
 EXTRA=()
 [ -n "${EXTRA_PATCHES:-}" ] && EXTRA=("$EXTRA_PATCHES"/*.patch)
+# Patches applied by this script are recorded (name + sha256) in a stamp file,
+# because a later patch may change lines of an earlier one, after which the
+# earlier patch neither applies nor reverse-applies on its own.
+STAMP="$MESA_SRC/.turnip-a22-applied"
 for p in "$HERE"/patches/*.patch "${EXTRA[@]}"; do
     pw="$(winpath "$p")"
-    if mesa_git apply --check "$pw" 2>/dev/null; then
+    id="$(basename "$p") $(sha256sum "$p" | cut -d' ' -f1)"
+    if [ -f "$STAMP" ] && grep -qxF "$id" "$STAMP"; then
+        echo "    already applied $(basename "$p")"
+    elif mesa_git apply --check "$pw" 2>/dev/null; then
         mesa_git apply "$pw"
+        echo "$id" >> "$STAMP"
         echo "    applied $(basename "$p")"
     elif mesa_git apply --check --reverse "$pw" 2>/dev/null; then
         echo "    already applied $(basename "$p")"
