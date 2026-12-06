@@ -1,0 +1,143 @@
+--- a/src/freedreno/vulkan/tu_lrz.cc
++++ b/src/freedreno/vulkan/tu_lrz.cc
+@@ -13,6 +13,10 @@
+ #include "tu_image.h"
+ #include "tu_tracepoints.h"
+ 
++#include "util/u_debug.h"
++
++DEBUG_GET_ONCE_BOOL_OPTION(tu_lrz_dont_care, "TU_LRZ_DONT_CARE", true)
++
+ /* See lrz.rst for how HW works. Here are only the implementation notes.
+  *
+  * LRZ, Depth Test, and Stencil Test
+@@ -274,7 +278,11 @@
+       return;
+    }
+ 
+-   if (!clears_depth && !att->load) {
++   bool dont_care = !clears_depth && !att->load && att->depth_dont_care &&
++                    has_gpu_tracking && !cmd->state.resuming &&
++                    !cmd->state.suspending && debug_get_option_tu_lrz_dont_care();
++
++   if (!clears_depth && !att->load && !dont_care) {
+       tu_lrz_invalidate(cmd, "Depth attachment isn't loaded or cleared");
+       return;
+    }
+@@ -292,7 +300,12 @@
+       view->image->lrz_layout.lrz_fc_size > 0 && !TU_DEBUG(NOLRZFC);
+ 
+    cmd->state.lrz.gpu_dir_tracking = has_gpu_tracking;
+-   cmd->state.lrz.reuse_previous_state = !clears_depth;
++   cmd->state.lrz.reuse_previous_state = !clears_depth && !dont_care;
++
++   if (dont_care) {
++      cmd->state.lrz.dont_care = true;
++      cmd->state.rp.lrz_disable_for_next_rp = true;
++   }
+ 
+    if (clears_depth) {
+       const uint32_t render_area_count = cmd->state.per_layer_render_area ? cmd->state.pass->num_views : 1;
+@@ -620,6 +633,27 @@
+    }
+ }
+ 
++static void
++tu_lrz_resolve_dont_care(struct tu_cmd_buffer *cmd)
++{
++   struct tu_lrz_state *lrz = &cmd->state.lrz;
++
++   if (!lrz->dont_care)
++      return;
++
++   lrz->dont_care = false;
++
++   if (lrz->has_secondary ||
++       lrz->dont_care_less == lrz->dont_care_greater) {
++      lrz->valid_at_start = false;
++      lrz->valid = false;
++      return;
++   }
++
++   lrz->depth_clear_value.depthStencil.depth = lrz->dont_care_less ? 1.0f : 0.0f;
++   lrz->depth_clear_value.depthStencil.stencil = 0;
++}
++
+ template <chip CHIP>
+ void
+ tu_lrz_tiling_begin(struct tu_cmd_buffer *cmd, struct tu_cs *cs)
+@@ -632,6 +666,8 @@
+    if (!cmd->state.lrz.image_view)
+       return;
+ 
++   tu_lrz_resolve_dont_care(cmd);
++
+    struct tu_lrz_state *lrz = &cmd->state.lrz;
+ 
+    tu6_emit_lrz_buffer<CHIP>(cs, lrz->image_view->image);
+@@ -816,6 +852,8 @@
+    if (!lrz->image_view) {
+       tu6_emit_lrz_buffer<CHIP>(cs, NULL);
+    } else {
++      tu_lrz_resolve_dont_care(cmd);
++
+       tu_lrz_clear_resource(cmd, cs);
+ 
+       tu6_emit_lrz_buffer<CHIP>(cs, lrz->image_view->image);
+@@ -1148,6 +1186,8 @@
+    const struct tu_lrz_state &secondary_lrz,
+    struct tu_cs *cs)
+ {
++   cmd->state.lrz.has_secondary = true;
++
+    const bool lrz_blending_skipped_color_writes =
+       cmd->state.lrz.color_written_with_z_test &&
+       secondary_lrz.has_lrz_write_with_skipped_color_writes;
+@@ -1554,6 +1594,13 @@
+    if (!cmd->state.lrz.enabled)
+       memset(&gras_lrz_cntl, 0, sizeof(gras_lrz_cntl));
+ 
++   if (cmd->state.lrz.enabled && cmd->state.lrz.dont_care) {
++      if (gras_lrz_cntl.greater)
++         cmd->state.lrz.dont_care_greater = true;
++      else
++         cmd->state.lrz.dont_care_less = true;
++   }
++
+    if (cmd->state.lrz.enabled && gras_lrz_cntl.lrz_write &&
+        cmd->state.lrz.prev_direction != TU_LRZ_UNKNOWN) {
+       cmd->state.lrz.gpu_dir_set = true;
+--- a/src/freedreno/vulkan/tu_lrz.h
++++ b/src/freedreno/vulkan/tu_lrz.h
+@@ -50,6 +50,11 @@
+ 
+    bool store : 1;
+ 
++   bool dont_care : 1;
++   bool dont_care_less : 1;
++   bool dont_care_greater : 1;
++   bool has_secondary : 1;
++
+    enum tu_lrz_direction prev_direction;
+ };
+ 
+--- a/src/freedreno/vulkan/tu_pass.cc
++++ b/src/freedreno/vulkan/tu_pass.cc
+@@ -951,6 +951,7 @@
+    att->clear_mask =
+       (load_op == VK_ATTACHMENT_LOAD_OP_CLEAR) ? VK_IMAGE_ASPECT_COLOR_BIT : 0;
+    att->load = (load_op == VK_ATTACHMENT_LOAD_OP_LOAD);
++   att->depth_dont_care = (load_op == VK_ATTACHMENT_LOAD_OP_DONT_CARE);
+    att->store = (store_op == VK_ATTACHMENT_STORE_OP_STORE);
+ 
+    bool stencil_clear = (stencil_load_op == VK_ATTACHMENT_LOAD_OP_CLEAR);
+--- a/src/freedreno/vulkan/tu_pass.h
++++ b/src/freedreno/vulkan/tu_pass.h
+@@ -120,6 +120,7 @@
+    uint32_t user_att;
+    bool load;
+    bool store;
++   bool depth_dont_care;
+    bool gmem;
+    int32_t gmem_offset[TU_GMEM_LAYOUT_COUNT];
+    bool will_be_resolved;

@@ -1,0 +1,122 @@
+--- a/src/freedreno/vulkan/tu_lrz.cc
++++ b/src/freedreno/vulkan/tu_lrz.cc
+@@ -16,6 +16,10 @@
+ #include "util/u_debug.h"
+ 
+ DEBUG_GET_ONCE_BOOL_OPTION(tu_lrz_dont_care, "TU_LRZ_DONT_CARE", true)
++DEBUG_GET_ONCE_BOOL_OPTION(tu_lrz_clear_at_start, "TU_LRZ_CLEAR_AT_START", true)
++
++static const char tu_lrz_not_loaded_reason[] = "Depth attachment isn't loaded or cleared";
++static const char tu_lrz_clear_attachments_reason[] = "CmdClearAttachments";
+ 
+ /* See lrz.rst for how HW works. Here are only the implementation notes.
+  *
+@@ -283,7 +287,7 @@
+                     !cmd->state.suspending && debug_get_option_tu_lrz_dont_care();
+ 
+    if (!clears_depth && !att->load && !dont_care) {
+-      tu_lrz_invalidate(cmd, "Depth attachment isn't loaded or cleared");
++      tu_lrz_invalidate(cmd, tu_lrz_not_loaded_reason);
+       return;
+    }
+ 
+@@ -1143,6 +1147,72 @@
+ TU_GENX(tu_lrz_disable_during_renderpass);
+ 
+ template <chip CHIP>
++void
++tu_lrz_clear_attachments(struct tu_cmd_buffer *cmd,
++                         const VkClearAttachment *attachment,
++                         uint32_t rect_count,
++                         const VkClearRect *rects)
++{
++   struct tu_lrz_state *lrz = &cmd->state.lrz;
++   const struct tu_image_view *view = lrz->image_view;
++   const struct tu_subpass *subpass = cmd->state.subpass;
++   const char *reason = cmd->state.rp.lrz_disable_reason;
++
++   bool full_clear = false;
++   if (view && subpass && cmd->state.attachments &&
++       cmd->vk.level == VK_COMMAND_BUFFER_LEVEL_PRIMARY &&
++       !subpass->multiview_mask &&
++       subpass->depth_stencil_attachment.attachment != VK_ATTACHMENT_UNUSED &&
++       cmd->state.attachments[subpass->depth_stencil_attachment.attachment] == view) {
++      for (uint32_t i = 0; i < rect_count; i++) {
++         if (rects[i].rect.offset.x == 0 && rects[i].rect.offset.y == 0 &&
++             rects[i].rect.extent.width == view->vk.extent.width &&
++             rects[i].rect.extent.height == view->vk.extent.height &&
++             rects[i].baseArrayLayer == 0 &&
++             rects[i].layerCount == view->vk.layer_count) {
++            full_clear = true;
++            break;
++         }
++      }
++   }
++
++   if (!full_clear || cmd->state.rp.drawcall_count != 0 ||
++       cmd->state.predication_active || cmd->state.resuming ||
++       cmd->state.suspending || lrz->has_secondary ||
++       !cmd->device->physical_device->info->props.has_lrz_dir_tracking ||
++       (view->image->vk.create_flags &
++        VK_IMAGE_CREATE_FRAGMENT_DENSITY_MAP_OFFSET_BIT_EXT) ||
++       (reason && reason != tu_lrz_not_loaded_reason &&
++        reason != tu_lrz_clear_attachments_reason) ||
++       !debug_get_option_tu_lrz_clear_at_start()) {
++      tu_lrz_disable_during_renderpass<CHIP>(cmd, tu_lrz_clear_attachments_reason);
++      return;
++   }
++
++   float depth = attachment->clearValue.depthStencil.depth;
++
++   lrz->valid = true;
++   lrz->valid_at_start = true;
++   lrz->reuse_previous_state = false;
++   lrz->dont_care = false;
++   lrz->gpu_dir_tracking = true;
++   lrz->gpu_dir_set = false;
++   lrz->prev_direction = TU_LRZ_UNKNOWN;
++   lrz->color_written_with_z_test = false;
++   lrz->has_lrz_write_with_skipped_color_writes = false;
++   lrz->depth_clear_value = attachment->clearValue;
++   lrz->fast_clear = view->image->lrz_layout.lrz_fc_size > 0 &&
++                     !TU_DEBUG(NOLRZFC) &&
++                     tu_lrzfc_depth_supported<CHIP>(depth);
++
++   cmd->state.rp.lrz_disable_for_next_rp = false;
++   cmd->state.rp.lrz_disable_reason = NULL;
++   cmd->state.rp.lrz_disabled_at_draw = 0;
++   cmd->state.dirty |= TU_CMD_DIRTY_LRZ;
++}
++TU_GENX(tu_lrz_clear_attachments);
++
++template <chip CHIP>
+ static void
+ tu_lrz_emit_disable_write_for_rp(struct tu_cs *cs)
+ {
+--- a/src/freedreno/vulkan/tu_lrz.h
++++ b/src/freedreno/vulkan/tu_lrz.h
+@@ -125,6 +125,13 @@
+ 
+ template <chip CHIP>
+ void
++tu_lrz_clear_attachments(struct tu_cmd_buffer *cmd,
++                         const VkClearAttachment *attachment,
++                         uint32_t rect_count,
++                         const VkClearRect *rects);
++
++template <chip CHIP>
++void
+ tu_lrz_disable_during_renderpass(struct tu_cmd_buffer *cmd,
+                                  const char *reason);
+ 
+--- a/src/freedreno/vulkan/tu_clear_blit.cc
++++ b/src/freedreno/vulkan/tu_clear_blit.cc
+@@ -5268,7 +5268,7 @@
+       if ((pAttachments[j].aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT) == 0)
+          continue;
+ 
+-      tu_lrz_disable_during_renderpass<CHIP>(cmd, "CmdClearAttachments");
++      tu_lrz_clear_attachments<CHIP>(cmd, &pAttachments[j], rectCount, pRects);
+    }
+ 
+    if (cmd->device->physical_device->info->props.has_generic_clear &&
