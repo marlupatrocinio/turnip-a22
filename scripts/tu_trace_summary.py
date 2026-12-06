@@ -22,7 +22,7 @@ import re
 import sys
 
 KV = re.compile(r"(\w+)=([^,]*)")
-NAME = re.compile(r"^\s*\d+\s+\+\d+:\s+(\w+)\s*(.*)$")
+NAME = re.compile(r"^\s*(\d+)\s+\+\d+:\s+(\w+)\s*(.*)$")
 
 SHAPE_KEYS = ("width", "height", "attachment_count", "maxSamples", "clearCPP",
               "loadCPP", "storeCPP", "hasDepth", "ubwc", "numberOfBins",
@@ -37,9 +37,10 @@ def parse(path):
             m = NAME.match(line)
             if not m:
                 continue
-            name, rest = m.group(1), m.group(2)
+            ts, name, rest = int(m.group(1)), m.group(2), m.group(3)
             if name == "start_render_pass":
                 cur = dict(KV.findall(rest))
+                cur["t0"] = ts
                 cur["loads"], cur["stores"], cur["clears"] = [], [], []
             elif cur is None:
                 continue
@@ -66,6 +67,7 @@ def parse(path):
                 cur.setdefault("ops", collections.Counter())[name[6:]] += 1
             elif name == "end_render_pass":
                 cur.update(dict(KV.findall(rest)))
+                cur["gpu_ns"] = max(0, ts - cur["t0"])
                 passes.append(cur)
                 cur = None
     return passes
@@ -116,6 +118,50 @@ def draw_report(passes, groups, top):
             print(f"    geometry-shader pipelines: {len(gs)}, e.g. gs={gs[0][3][:16]}")
 
 
+def time_report(passes, top):
+    """GPU time per pass shape, split by render mode and LRZ state. A pass's
+    time is end_render_pass - start_render_pass (GPU timestamps)."""
+    total = sum(p["gpu_ns"] for p in passes) or 1
+    rows = collections.OrderedDict()
+    for p in passes:
+        key = (p.get("width", "?"), p.get("height", "?"), p.get("attachment_count", "?"),
+               p.get("hasDepth", "?"), p.get("tiledRender") == "true",
+               p.get("lrz", "?"), p.get("lrzDisableReason", "") or "-",
+               p.get("lrzWriteDisableReason", "") or "-")
+        r = rows.setdefault(key, {"n": 0, "ns": 0, "draws": 0,
+                                  "reasons": collections.Counter()})
+        r["n"] += 1
+        r["ns"] += p["gpu_ns"]
+        r["draws"] += int(p.get("drawCount", "0") or 0)
+        r["reasons"][p.get("forceRenderModeReason", "") or "-"] += 1
+    print(f"\n== GPU time by pass: {total / 1e6:.1f} ms in {len(passes)} passes")
+    print(f"{'time%':>6} {'ms':>9} {'count':>6} {'draws/rp':>8} {'WxH':>10} att depth mode  lrz  "
+          f"lrz-disable / lrz-write-disable")
+    for key, r in sorted(rows.items(), key=lambda kv: -kv[1]["ns"])[:top]:
+        w, h, att, depth, tiled, lrz, why, wwhy = key
+        print(f"{100 * r['ns'] / total:6.1f} {r['ns'] / 1e6:9.1f} {r['n']:6d} "
+              f"{r['draws'] / r['n']:8.1f} {w + 'x' + h:>10} {att:>3} {depth:>5} "
+              f"{'gmem' if tiled else 'sys ':4} {lrz:>5}  {why} / {wwhy}")
+        if not tiled:
+            print(f"{'':>50}sysmem reasons: {dict(r['reasons'].most_common(3))}")
+    agg = collections.Counter()
+    for p in passes:
+        if p.get("hasDepth") != "true":
+            agg["no depth"] += p["gpu_ns"]
+        elif p.get("lrz") == "true":
+            agg["depth, LRZ on"] += p["gpu_ns"]
+        else:
+            agg["depth, LRZ off: " + (p.get("lrzDisableReason") or "never enabled")] += p["gpu_ns"]
+    print("\n== GPU time by LRZ state")
+    for k, v in agg.most_common():
+        print(f"{100 * v / total:6.1f}%  {v / 1e6:9.1f} ms  {k}")
+    mode = collections.Counter()
+    for p in passes:
+        mode["gmem" if p.get("tiledRender") == "true" else "sysmem"] += p["gpu_ns"]
+    print("\n== GPU time by render mode: " + ", ".join(
+        f"{k} {100 * v / total:.1f}%" for k, v in mode.most_common()))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("trace")
@@ -152,6 +198,8 @@ def main():
 
     if any("draws" in p for p in passes):
         draw_report(passes, groups, a.top)
+
+    time_report(passes, a.top)
 
     if a.csv:
         with open(a.csv, "w", newline="") as f:
