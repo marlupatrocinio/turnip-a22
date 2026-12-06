@@ -1,0 +1,129 @@
+--- a/src/vulkan/runtime/vk_android.c
++++ b/src/vulkan/runtime/vk_android.c
+@@ -41,6 +41,7 @@
+ #include "util/libsync.h"
+ #include "util/log.h"
+ #include "util/os_file.h"
++#include "util/u_debug.h"
+ #include "util/u_gralloc/u_gralloc.h"
+ 
+ #include <hardware/gralloc.h>
+@@ -431,6 +432,48 @@
+    return VK_SUCCESS;
+ }
+ 
++static bool
++vk_android_ubwc_allowed(VkFormat format, VkImageUsageFlags image_usage)
++{
++   if (!debug_get_bool_option("TU_UBWC_GPU_ONLY", true))
++      return false;
++
++   if (image_usage & VK_IMAGE_USAGE_STORAGE_BIT)
++      return false;
++
++   switch (format) {
++   case VK_FORMAT_R8G8B8A8_UNORM:
++   case VK_FORMAT_R8G8B8A8_SRGB:
++   case VK_FORMAT_B8G8R8A8_UNORM:
++   case VK_FORMAT_B8G8R8A8_SRGB:
++   case VK_FORMAT_A2B10G10R10_UNORM_PACK32:
++   case VK_FORMAT_R16G16B16A16_SFLOAT:
++   case VK_FORMAT_R5G6B5_UNORM_PACK16:
++      return true;
++   default:
++      return false;
++   }
++}
++
++static uint64_t
++vk_android_gpu_only_ubwc_usage(VkFormat format, VkImageUsageFlags image_usage,
++                               uint64_t ahb_usage)
++{
++   if (!(ahb_usage & AHARDWAREBUFFER_USAGE_GPU_FRAMEBUFFER))
++      return ahb_usage;
++
++   if (ahb_usage & (AHARDWAREBUFFER_USAGE_CPU_READ_MASK |
++                    AHARDWAREBUFFER_USAGE_CPU_WRITE_MASK |
++                    AHARDWAREBUFFER_USAGE_GPU_DATA_BUFFER |
++                    AHARDWAREBUFFER_USAGE_PROTECTED_CONTENT))
++      return ahb_usage;
++
++   if (!vk_android_ubwc_allowed(format, image_usage))
++      return ahb_usage;
++
++   return ahb_usage | AHARDWAREBUFFER_USAGE_VENDOR_0;
++}
++
+ static VkResult
+ setup_gralloc0_usage(VkFormat format, VkImageUsageFlags image_usage,
+                      int *out_gralloc_usage)
+@@ -453,6 +496,9 @@
+    if (!gralloc_usage)
+       return VK_ERROR_FORMAT_NOT_SUPPORTED;
+ 
++   if (vk_android_ubwc_allowed(format, image_usage))
++      gralloc_usage |= GRALLOC_USAGE_PRIVATE_0;
++
+    *out_gralloc_usage = gralloc_usage;
+ 
+    return VK_SUCCESS;
+@@ -658,6 +704,8 @@
+       *grallocProducerUsage |= GRALLOC1_PRODUCER_USAGE_GPU_RENDER_TARGET;
+    if (gralloc_usage & GRALLOC_USAGE_HW_TEXTURE)
+       *grallocConsumerUsage |= GRALLOC1_CONSUMER_USAGE_GPU_TEXTURE;
++   if (gralloc_usage & GRALLOC_USAGE_PRIVATE_0)
++      *grallocProducerUsage |= GRALLOC1_PRODUCER_USAGE_PRIVATE_0;
+ 
+    /* for front buffer rendering */
+    if (swapchainImageUsage & VK_SWAPCHAIN_IMAGE_USAGE_SHARED_BIT_ANDROID)
+@@ -972,6 +1020,7 @@
+    uint32_t layers = 1;
+    uint32_t format = 0;
+    uint64_t usage = 0;
++   uint64_t fallback_usage = 0;
+ 
+    /* If caller passed dedicated information. */
+    if (dedicated_info && dedicated_info->image) {
+@@ -994,6 +1043,11 @@
+       if (image->android_deferred_create_info) {
+          usage = vk_image_create_info_to_ahb_usage(
+             image->android_deferred_create_info);
++         fallback_usage = usage;
++         usage = vk_android_gpu_only_ubwc_usage(
++            image->android_deferred_create_info->format,
++            vk_image_usage_flags(image->android_deferred_create_info),
++            usage);
+       } else {
+          usage = vk_image_usage_to_ahb_usage(image->create_flags, image->usage);
+          if ((image->compr_flags & VK_IMAGE_COMPRESSION_DISABLED_EXT) &&
+@@ -1019,7 +1073,12 @@
+     };
+ 
+    struct AHardwareBuffer *ahb;
+-   if (AHardwareBuffer_allocate(&desc, &ahb) != 0) {
++   int ret = AHardwareBuffer_allocate(&desc, &ahb);
++   if (ret != 0 && fallback_usage && fallback_usage != usage) {
++      desc.usage = usage = fallback_usage;
++      ret = AHardwareBuffer_allocate(&desc, &ahb);
++   }
++   if (ret != 0) {
+       mesa_loge("Failed to allocate AHB (w=%u,h=%u,l=%u,f=%u,u=0x%" PRIx64 ")",
+                 w, h, layers, format, usage);
+       return NULL;
+@@ -1339,8 +1398,14 @@
+ 
+    ahb_usage_props =
+       vk_find_struct(props->pNext, ANDROID_HARDWARE_BUFFER_USAGE_ANDROID);
+-   if (ahb_usage_props)
+-      ahb_usage_props->androidHardwareBufferUsage = ahb_usage;
++   if (ahb_usage_props) {
++      uint64_t reported_usage = ahb_usage;
++      const uint64_t ubwc_usage = vk_android_gpu_only_ubwc_usage(
++         info->format, vk_image_format_info_2_usage(info), ahb_usage);
++      if (ubwc_usage != ahb_usage && vk_ahb_probe_format(ahb_format, ubwc_usage))
++         reported_usage = ubwc_usage;
++      ahb_usage_props->androidHardwareBufferUsage = reported_usage;
++   }
+ 
+    return VK_SUCCESS;
+ }
