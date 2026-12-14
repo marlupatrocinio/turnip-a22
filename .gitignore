@@ -20,6 +20,7 @@ dist/
 dist-test/
 dist-diag/
 dist-var/
+dist-magic/
 
 # Python
 __pycache__/

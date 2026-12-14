@@ -1,0 +1,60 @@
+diff --git a/src/freedreno/vulkan/tu_device.h b/src/freedreno/vulkan/tu_device.h
+index 5ef943a..2e142d6 100644
+--- a/src/freedreno/vulkan/tu_device.h
++++ b/src/freedreno/vulkan/tu_device.h
+@@ -320,6 +320,12 @@ struct tu_device
+    uint32_t device_idx;
+    int fd;
+ 
++   struct {
++      uint32_t reg;
++      uint32_t value;
++   } magic_override[16];
++   uint32_t magic_override_count;
++
+    struct ir3_compiler *compiler;
+ 
+    /* Backup in-memory cache to be used if the app doesn't provide one */
+diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.cc
+index 2819821..ba74dce 100644
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -2905,6 +2905,23 @@ tu_CreateDevice(VkPhysicalDevice physicalDevice,
+    device->physical_device = physical_device;
+    device->device_idx = device->physical_device->device_count++;
+ 
++   const char *magic = os_get_option("TU_MAGIC_OVERRIDE");
++   while (magic && *magic &&
++          device->magic_override_count < ARRAY_SIZE(device->magic_override)) {
++      char *end;
++      uint32_t reg = strtoul(magic, &end, 16);
++      if (*end != '=')
++         break;
++      uint32_t value = strtoul(end + 1, &end, 16);
++      device->magic_override[device->magic_override_count].reg = reg;
++      device->magic_override[device->magic_override_count].value = value;
++      device->magic_override_count++;
++      mesa_logi("TU_MAGIC_OVERRIDE: 0x%05x = 0x%08x", reg, value);
++      if (*end != ',')
++         break;
++      magic = end + 1;
++   }
++
+    result = tu_drm_device_init(device);
+    if (result != VK_SUCCESS) {
+       vk_free(&device->vk.alloc, device);
+diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
+index 46ccbee..d40d650 100644
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -2241,6 +2241,10 @@ tu6_init_static_regs(struct tu_device *dev, struct tu_cs *cs)
+          tu_cond_exec_end(cs);
+    }
+ 
++   for (uint32_t i = 0; i < dev->magic_override_count; i++)
++      tu_cs_emit_write_reg(cs, dev->magic_override[i].reg,
++                           dev->magic_override[i].value);
++
+    if (dev->physical_device->info->props.has_attachment_shading_rate) {
+       tu_cs_emit_regs(cs, GRAS_LRZ_QUALITY_LOOKUP_TABLE_REG(CHIP, 0,
+                            fd_gras_shading_rate_lut(0)));

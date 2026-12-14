@@ -39,6 +39,12 @@ fi
 "$GLSLANG" -V --vn bench_vert_spv -o "$PROBE/bench_vert_spv.h" "$PROBE/bench.vert" >/dev/null
 "$GLSLANG" -V --vn bench_frag_spv -o "$PROBE/bench_frag_spv.h" "$PROBE/bench.frag" >/dev/null
 "$GLSLANG" -V --vn sample_frag_spv -o "$PROBE/sample_frag_spv.h" "$PROBE/sample.frag" >/dev/null
+"$GLSLANG" -V --vn ubwc_pat_u_frag_spv -o "$PROBE/ubwc_pat_u_frag_spv.h" "$PROBE/ubwc_pat_u.frag" >/dev/null
+"$GLSLANG" -V --vn ubwc_pat_i_frag_spv -o "$PROBE/ubwc_pat_i_frag_spv.h" "$PROBE/ubwc_pat_i.frag" >/dev/null
+"$GLSLANG" -V --vn ubwc_pat_f_frag_spv -o "$PROBE/ubwc_pat_f_frag_spv.h" "$PROBE/ubwc_pat_f.frag" >/dev/null
+"$GLSLANG" -V --vn ubwc_read_u_comp_spv -o "$PROBE/ubwc_read_u_comp_spv.h" "$PROBE/ubwc_read_u.comp" >/dev/null
+"$GLSLANG" -V --vn ubwc_read_i_comp_spv -o "$PROBE/ubwc_read_i_comp_spv.h" "$PROBE/ubwc_read_i.comp" >/dev/null
+"$GLSLANG" -V --vn ubwc_read_f_comp_spv -o "$PROBE/ubwc_read_f_comp_spv.h" "$PROBE/ubwc_read_f.comp" >/dev/null
 "$GLSLANG" -V --vn gmem_vert_spv -o "$PROBE/gmem_vert_spv.h" "$PROBE/gmem.vert" >/dev/null
 "$GLSLANG" -V --vn gmem_geom_frag_spv -o "$PROBE/gmem_geom_frag_spv.h" "$PROBE/gmem_geom.frag" >/dev/null
 "$GLSLANG" -V --vn gmem_light_frag_spv -o "$PROBE/gmem_light_frag_spv.h" "$PROBE/gmem_light.frag" >/dev/null
@@ -46,7 +52,7 @@ fi
 "$GLSLANG" -V --vn cpu_vert_spv -o "$PROBE/cpu_vert_spv.h" "$PROBE/cpu.vert" >/dev/null
 "$GLSLANG" -V --vn cpu_frag_spv -o "$PROBE/cpu_frag_spv.h" "$PROBE/cpu.frag" >/dev/null
 
-for tool in a22probe a22test a22bench a22gmem a22cpu a22passes; do
+for tool in a22probe a22test a22bench a22gmem a22cpu a22passes a22ubwc; do
     "$CC" --target="aarch64-linux-android$API" --sysroot="$SYSROOT" \
         -I "$PROBE" -O2 -fPIE -pie \
         -o "$OUT/$tool" "$PROBE/$tool.c" -ldl
