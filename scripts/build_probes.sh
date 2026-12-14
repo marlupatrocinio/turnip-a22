@@ -38,6 +38,7 @@ fi
 "$GLSLANG" -V --vn a22_comp_spv -o "$PROBE/a22_comp_spv.h" "$PROBE/a22_compute.comp" >/dev/null
 "$GLSLANG" -V --vn bench_vert_spv -o "$PROBE/bench_vert_spv.h" "$PROBE/bench.vert" >/dev/null
 "$GLSLANG" -V --vn bench_frag_spv -o "$PROBE/bench_frag_spv.h" "$PROBE/bench.frag" >/dev/null
+"$GLSLANG" -V --vn sample_frag_spv -o "$PROBE/sample_frag_spv.h" "$PROBE/sample.frag" >/dev/null
 "$GLSLANG" -V --vn gmem_vert_spv -o "$PROBE/gmem_vert_spv.h" "$PROBE/gmem.vert" >/dev/null
 "$GLSLANG" -V --vn gmem_geom_frag_spv -o "$PROBE/gmem_geom_frag_spv.h" "$PROBE/gmem_geom.frag" >/dev/null
 "$GLSLANG" -V --vn gmem_light_frag_spv -o "$PROBE/gmem_light_frag_spv.h" "$PROBE/gmem_light.frag" >/dev/null
@@ -45,7 +46,7 @@ fi
 "$GLSLANG" -V --vn cpu_vert_spv -o "$PROBE/cpu_vert_spv.h" "$PROBE/cpu.vert" >/dev/null
 "$GLSLANG" -V --vn cpu_frag_spv -o "$PROBE/cpu_frag_spv.h" "$PROBE/cpu.frag" >/dev/null
 
-for tool in a22probe a22test a22bench a22gmem a22cpu; do
+for tool in a22probe a22test a22bench a22gmem a22cpu a22passes; do
     "$CC" --target="aarch64-linux-android$API" --sysroot="$SYSROOT" \
         -I "$PROBE" -O2 -fPIE -pie \
         -o "$OUT/$tool" "$PROBE/$tool.c" -ldl
@@ -57,3 +58,9 @@ done
     -I "$PROBE" -O2 -fPIC -shared -fvisibility=hidden \
     -o "$OUT/libvkhal_shim.so" "$PROBE/vkhal_shim.c" -ldl
 echo "built $OUT/libvkhal_shim.so"
+
+# LD_PRELOAD register-write capture (see scripts/cap_diff.py).
+"$CC" --target="aarch64-linux-android$API" --sysroot="$SYSROOT" \
+    -I "$PROBE" -O2 -fPIC -shared \
+    -o "$OUT/liba22cap.so" "$PROBE/a22cap.c" -ldl
+echo "built $OUT/liba22cap.so"
