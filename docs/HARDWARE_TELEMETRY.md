@@ -272,6 +272,25 @@ pixel by pixel. Diag patch 0106 adds the switch
 | Pixel check | 0 bad | 0 bad |
 | On screen (seen on the device) | | correct: landscape, red square top left, checkerboard over the gradient, white bar moving left to right |
 
+Per-format run with the a22.6 candidate (release patches + `0013` + `0014`),
+`tools/swaptest` with `debug.swaptest.format`:
+
+| Format (HAL) | Storage image support | UBWC | Pixels | Composition |
+|---|---|---|---|---|
+| RGBA8 (1) | yes | yes | 0 bad | `DEVICE/DEVICE`, inline rotator |
+| RGBA16F (22) | yes | yes | 0 bad | `DEVICE/DEVICE` `RGBA16161616F_UBWC`, inline rotator |
+| A2B10G10R10 (43) | yes | yes | 0 bad | `DEVICE/DEVICE` `RGBA_1010102_UBWC`, inline rotator |
+| RGB565 (4) | no | — | — | not reachable with storage usage |
+| BGRA8 (5) | yes | yes | — | **SurfaceFlinger aborts** |
+
+BGRA8: SurfaceFlinger's RenderEngine aborts with "Unable to generate SkImage"
+(SIGABRT, display stack restarts) when it has to draw the layer. A control
+run with a22.5, where the same storage swapchain is linear (`ubwc_bit=0`),
+crashes the same way, so the cause is a BGRA_8888 window buffer reaching
+GPU composition on this firmware, not UBWC or the patch. The test app sets
+the HAL format itself; whether Android's Vulkan loader ever hands apps a
+BGRA_8888 window buffer on this build was not checked.
+
 So on this panel the current rule costs about 0.55 ms of GPU time per frame
 (≈3 % of a 60 fps frame) plus a full extra read and write of every frame,
 for any app that creates its swapchain with storage usage and leaves the

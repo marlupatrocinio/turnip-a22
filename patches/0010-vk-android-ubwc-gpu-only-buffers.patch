@@ -127,3 +127,15 @@
  
     return VK_SUCCESS;
  }
+--- a/src/freedreno/vulkan/tu_image.cc
++++ b/src/freedreno/vulkan/tu_image.cc
+@@ -723,7 +723,8 @@
+     */
+    bool force_ubwc = false;
+    if (modifier == DRM_FORMAT_MOD_QCOM_COMPRESSED) {
+-      assert(!force_linear_tile);
++      force_linear_tile = false;
++      tile_mode = TILE6_3;
+       ubwc_enabled = true;
+       force_ubwc = true;
+    }

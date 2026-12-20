@@ -71,6 +71,23 @@ warnings, kept as a reference for future patches:
 
 A capture without logging is the baseline for comparing future releases.
 
+## Known issue found after release: mutable-format swapchains (fixed in patch 0010)
+
+With a22.5, apps that create their swapchain with mutable formats (flags
+`MUTABLE_FORMAT | EXTENDED_USAGE`, `0x108`) show block-pattern garbage on
+screen. Found with Metroid Dread in Eden Duo 1.4.2 on the RG DDS (both
+screens). Cause: for a mutable image without a usable format list, Turnip
+forces a linear layout, while 0010 had already asked gralloc for a UBWC
+buffer. The driver then marked the image compressed but laid it out linear,
+with no space for the compression metadata.
+
+Fix (now part of `patches/0010`): when an imported buffer is UBWC
+(`DRM_FORMAT_MOD_QCOM_COMPRESSED`), the driver always uses the tiled UBWC
+layout the buffer was allocated with. Verified on the RG DDS: Metroid Dread
+renders correctly on both screens with 0010 on, and the buffers stay
+`RGBA_8888_UBWC` on the display hardware path. Workaround for a22.5:
+`adb shell setprop debug.mesa.tu.ubwc.gpu.only 0`, then restart the app.
+
 ## Install
 
 Import `turnip-a22-26.3.1.adpkg.zip` in the front-end's driver manager

@@ -1,0 +1,16 @@
+--- a/src/freedreno/vulkan/tu_lrz.cc
++++ b/src/freedreno/vulkan/tu_lrz.cc
+@@ -1386,7 +1386,12 @@
+    }
+ 
+    if (disable_lrz_due_to_fs) {
+-      if (cmd->state.lrz.prev_direction != TU_LRZ_UNKNOWN || !cmd->state.lrz.gpu_dir_tracking) {
++      bool fresh_rp = cmd->vk.level == VK_COMMAND_BUFFER_LEVEL_PRIMARY &&
++                      cmd->state.lrz.image_view &&
++                      !cmd->state.lrz.reuse_previous_state &&
++                      !cmd->state.resuming;
++      if (cmd->state.lrz.prev_direction != TU_LRZ_UNKNOWN || !cmd->state.lrz.gpu_dir_tracking ||
++          fresh_rp) {
+          perf_debug(cmd->device, "Skipping LRZ due to FS");
+          temporary_disable_lrz = true;
+       } else {

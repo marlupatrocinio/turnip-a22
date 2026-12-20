@@ -13,6 +13,7 @@
  * every 120 frames. Log tag: swaptest.
  */
 #include <android/log.h>
+#include <sys/system_properties.h>
 #include <android/native_activity.h>
 #include <android/native_window.h>
 #include <dlfcn.h>
@@ -53,14 +54,58 @@ struct slot {
     VkDescriptorSet set;
 };
 
-static uint32_t expected(int x, int y, int w, int h, uint32_t frame)
+struct fmt_case {
+    const char *name;
+    VkFormat vk;
+    int hal;
+    int bpp;
+};
+
+static const struct fmt_case fmts[] = {
+    { "RGBA8", VK_FORMAT_R8G8B8A8_UNORM, 1, 4 },
+    { "BGRA8", VK_FORMAT_B8G8R8A8_UNORM, 5, 4 },
+    { "A2B10G10R10", VK_FORMAT_A2B10G10R10_UNORM_PACK32, 43, 4 },
+    { "RGBA16F", VK_FORMAT_R16G16B16A16_SFLOAT, 22, 8 },
+    { "RGB565", VK_FORMAT_R5G6B5_UNORM_PACK16, 4, 2 },
+};
+
+static uint32_t expected(int x, int y, int w, uint32_t frame)
 {
-    uint32_t r = (uint32_t)(x * 255 / w), g = (uint32_t)(y * 255 / h);
-    uint32_t b = (uint32_t)(((x >> 5) ^ (y >> 5)) & 1) * 255u;
-    if (x < 96 && y < 96) { r = 255; g = 0; b = 0; }
+    uint32_t r = ((x >> 5) ^ (y >> 5)) & 1, g = (x >> 4) & 1, b = (y >> 4) & 1;
+    if (x < 96 && y < 96) { r = 1; g = 0; b = 0; }
     int bar = (int)((frame * 8u) % (uint32_t)w);
-    if (abs(x - bar) < 8) { r = g = b = 255; }
-    return r | (g << 8) | (b << 16) | (255u << 24);
+    if (abs(x - bar) < 8) { r = g = b = 1; }
+    return r | (g << 1) | (b << 2);
+}
+
+static int decode(const struct fmt_case *f, const uint8_t *px, uint32_t *out)
+{
+    uint32_t r, g, b, a, rm, gm, bm, am;
+    switch (f->vk) {
+    case VK_FORMAT_R8G8B8A8_UNORM:
+        r = px[0]; g = px[1]; b = px[2]; a = px[3]; rm = gm = bm = am = 255; break;
+    case VK_FORMAT_B8G8R8A8_UNORM:
+        b = px[0]; g = px[1]; r = px[2]; a = px[3]; rm = gm = bm = am = 255; break;
+    case VK_FORMAT_A2B10G10R10_UNORM_PACK32: {
+        uint32_t v; memcpy(&v, px, 4);
+        r = v & 1023; g = (v >> 10) & 1023; b = (v >> 20) & 1023; a = v >> 30;
+        rm = gm = bm = 1023; am = 3; break;
+    }
+    case VK_FORMAT_R16G16B16A16_SFLOAT: {
+        uint16_t v[4]; memcpy(v, px, 8);
+        r = v[0]; g = v[1]; b = v[2]; a = v[3]; rm = gm = bm = am = 0x3c00; break;
+    }
+    case VK_FORMAT_R5G6B5_UNORM_PACK16: {
+        uint16_t v; memcpy(&v, px, 2);
+        r = v >> 11; g = (v >> 5) & 63; b = v & 31; rm = 31; gm = 63; bm = 31; a = am = 1; break;
+    }
+    default:
+        return 0;
+    }
+    if ((r && r != rm) || (g && g != gm) || (b && b != bm) || a != am)
+        return 0;
+    *out = (r ? 1 : 0) | (g ? 2 : 0) | (b ? 4 : 0);
+    return 1;
 }
 
 static void run(ANativeWindow *win)
@@ -95,6 +140,7 @@ static void run(ANativeWindow *win)
 #define IFN(n) PFN_##n n = (PFN_##n)gipa(inst, #n)
     IFN(vkEnumeratePhysicalDevices); IFN(vkCreateDevice); IFN(vkGetDeviceProcAddr);
     IFN(vkGetPhysicalDeviceProperties); IFN(vkGetPhysicalDeviceMemoryProperties);
+    IFN(vkGetPhysicalDeviceFormatProperties);
     uint32_t n = 1;
     VkPhysicalDevice pd;
     vkEnumeratePhysicalDevices(inst, &n, &pd);
@@ -108,7 +154,9 @@ static void run(ANativeWindow *win)
     VkDeviceQueueCreateInfo qci = { .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
                                     .queueFamilyIndex = 0, .queueCount = 1, .pQueuePriorities = &prio };
     const char *exts[] = { "VK_ANDROID_native_buffer" };
-    VkDeviceCreateInfo dci = { .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .queueCreateInfoCount = 1,
+    VkPhysicalDeviceFeatures feats = { .shaderStorageImageWriteWithoutFormat = VK_TRUE };
+    VkDeviceCreateInfo dci = { .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pEnabledFeatures = &feats,
+                               .queueCreateInfoCount = 1,
                                .pQueueCreateInfos = &qci, .enabledExtensionCount = 1, .ppEnabledExtensionNames = exts };
     VkDevice dev;
     CHECK(vkCreateDevice(pd, &dci, NULL, &dev));
@@ -119,7 +167,7 @@ static void run(ANativeWindow *win)
     DFN(vkCreateCommandPool); DFN(vkAllocateCommandBuffers); DFN(vkBeginCommandBuffer);
     DFN(vkEndCommandBuffer); DFN(vkCmdPipelineBarrier); DFN(vkCmdBindPipeline);
     DFN(vkCmdBindDescriptorSets); DFN(vkCmdPushConstants); DFN(vkCmdDispatch);
-    DFN(vkCmdCopyImageToBuffer); DFN(vkQueueSubmit); DFN(vkCreateFence); DFN(vkWaitForFences);
+    DFN(vkCmdCopyImageToBuffer); DFN(vkCmdClearColorImage); DFN(vkQueueSubmit); DFN(vkCreateFence); DFN(vkWaitForFences);
     DFN(vkResetFences); DFN(vkResetCommandBuffer); DFN(vkCreateQueryPool); DFN(vkCmdResetQueryPool);
     DFN(vkCmdWriteTimestamp); DFN(vkGetQueryPoolResults); DFN(vkCreateBuffer);
     DFN(vkGetBufferMemoryRequirements); DFN(vkAllocateMemory); DFN(vkBindBufferMemory); DFN(vkMapMemory);
@@ -131,15 +179,34 @@ static void run(ANativeWindow *win)
     VkQueue q;
     vkGetDeviceQueue(dev, 0, 0, &q);
 
-    const VkFormat fmt = VK_FORMAT_R8G8B8A8_UNORM;
-    const VkImageUsageFlags usage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    char prop[PROP_VALUE_MAX] = "";
+    __system_property_get("debug.swaptest.format", prop);
+    unsigned fi = (unsigned)atoi(prop);
+    if (fi >= sizeof(fmts) / sizeof(fmts[0]))
+        fi = 0;
+    const struct fmt_case *fc = &fmts[fi];
+    prop[0] = 0;
+    __system_property_get("debug.swaptest.mode", prop);
+    const bool clear_mode = atoi(prop) == 1;
+    const VkFormat fmt = fc->vk;
+    VkFormatProperties fprops;
+    vkGetPhysicalDeviceFormatProperties(pd, fmt, &fprops);
+    LOG("format %s: storage %s, mode %s", fc->name,
+        (fprops.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) ? "yes" : "NO",
+        clear_mode ? "clear" : "compute");
+    if (!clear_mode && !(fprops.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT))
+        return;
+    const VkImageUsageFlags usage = clear_mode
+        ? (VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT)
+        : (VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
     uint64_t cons = 0, prod = 0;
     CHECK(vkGetSwapchainGrallocUsage2ANDROID(dev, fmt, usage, 0, &cons, &prod));
     uint64_t gr_usage = cons | prod;
     int crc = native_window_api_connect(win, NATIVE_WINDOW_API_EGL);
     LOG("api_connect -> %d", crc);
     int w = ANativeWindow_getWidth(win), hgt = ANativeWindow_getHeight(win);
-    ANativeWindow_setBuffersGeometry(win, w, hgt, AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM);
+    int grc = ANativeWindow_setBuffersGeometry(win, w, hgt, fc->hal);
+    LOG("setBuffersGeometry(hal %d) -> %d", fc->hal, grc);
     set_usage(win, gr_usage);
     set_count(win, 3);
     set_interval(win, 1);
@@ -190,7 +257,7 @@ static void run(ANativeWindow *win)
     VkQueryPool qp;
     CHECK(vkCreateQueryPool(dev, &qpci, NULL, &qp));
 
-    VkDeviceSize rb_size = (VkDeviceSize)w * hgt * 4;
+    VkDeviceSize rb_size = (VkDeviceSize)w * hgt * fc->bpp;
     VkBufferCreateInfo bci = { .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = rb_size,
                                .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT };
     VkBuffer rb;
@@ -243,6 +310,7 @@ static void run(ANativeWindow *win)
                                            .image = s->image, .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = fmt,
                                            .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
             CHECK(vkCreateImageView(dev, &ivci, NULL, &s->view));
+            if (!clear_mode) {
             VkDescriptorSetAllocateInfo dsai = { .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
                                                  .descriptorPool = dp, .descriptorSetCount = 1, .pSetLayouts = &dsl };
             CHECK(vkAllocateDescriptorSets(dev, &dsai, &s->set));
@@ -251,6 +319,7 @@ static void run(ANativeWindow *win)
                                          .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
                                          .pImageInfo = &dii };
             vkUpdateDescriptorSets(dev, 1, &wds, 0, NULL);
+            }
             LOG("buffer %d: %dx%d stride %d format %d", nslots - 1, buf->width, buf->height,
                 buf->stride, buf->format);
         }
@@ -259,27 +328,36 @@ static void run(ANativeWindow *win)
         vkWaitForFences(dev, 1, &acq_fence, VK_TRUE, UINT64_MAX);
         vkResetFences(dev, 1, &acq_fence);
 
-        bool verify = frame == VERIFY_FRAME;
+        bool verify = frame == VERIFY_FRAME && !clear_mode;
         VkCommandBufferBeginInfo cbbi = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
                                           .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT };
         vkResetCommandBuffer(cb, 0);
         vkBeginCommandBuffer(cb, &cbbi);
         vkCmdResetQueryPool(cb, qp, 0, 2);
         VkImageMemoryBarrier imb = { .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
-                                     .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+                                     .dstAccessMask = clear_mode ? VK_ACCESS_TRANSFER_WRITE_BIT
+                                                                 : VK_ACCESS_SHADER_WRITE_BIT,
                                      .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED, .newLayout = VK_IMAGE_LAYOUT_GENERAL,
                                      .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
                                      .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = s->image,
                                      .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
-        vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+        vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                             clear_mode ? VK_PIPELINE_STAGE_TRANSFER_BIT : VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                              0, 0, NULL, 0, NULL, 1, &imb);
         vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, qp, 0);
-        vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
-        vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, pl, 0, 1, &s->set, 0, NULL);
-        vkCmdPushConstants(cb, pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, 4, &frame);
-        vkCmdDispatch(cb, (w + 7) / 8, (hgt + 7) / 8, 1);
-        vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, qp, 1);
-        imb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        if (clear_mode) {
+            VkClearColorValue cc = { .float32 = { (frame & 64) ? 1.0f : 0.0f, (frame & 128) ? 1.0f : 0.0f,
+                                                  (frame & 32) ? 1.0f : 0.0f, 1.0f } };
+            VkImageSubresourceRange rng = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+            vkCmdClearColorImage(cb, s->image, VK_IMAGE_LAYOUT_GENERAL, &cc, 1, &rng);
+        } else {
+            vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+            vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, pl, 0, 1, &s->set, 0, NULL);
+            vkCmdPushConstants(cb, pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, 4, &frame);
+            vkCmdDispatch(cb, (w + 7) / 8, (hgt + 7) / 8, 1);
+        }
+        vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, qp, 1);
+        imb.srcAccessMask = clear_mode ? VK_ACCESS_TRANSFER_WRITE_BIT : VK_ACCESS_SHADER_WRITE_BIT;
         imb.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
         if (verify) {
             imb.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
@@ -311,13 +389,18 @@ static void run(ANativeWindow *win)
         if (verify) {
             uint64_t bad = 0;
             int fx = -1, fy = -1;
+            const uint8_t *bytes = (const uint8_t *)rbp;
             for (int y = 0; y < hgt; y++)
-                for (int x = 0; x < w; x++)
-                    if (rbp[(size_t)y * w + x] != expected(x, y, w, hgt, frame)) {
+                for (int x = 0; x < w; x++) {
+                    uint32_t got;
+                    if (!decode(fc, bytes + ((size_t)y * w + x) * fc->bpp, &got) ||
+                        got != expected(x, y, w, frame)) {
                         if (!bad) { fx = x; fy = y; }
                         bad++;
                     }
-            LOG("verify frame %u: %llu bad pixels (first at %d,%d)", frame, (unsigned long long)bad, fx, fy);
+                }
+            LOG("verify %s frame %u: %llu bad pixels (first at %d,%d)", fc->name, frame,
+                (unsigned long long)bad, fx, fy);
         }
         frame++;
         if (frame % 120 == 0) {

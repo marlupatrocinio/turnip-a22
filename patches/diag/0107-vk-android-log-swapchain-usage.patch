@@ -1,0 +1,12 @@
+--- a/src/vulkan/runtime/vk_android.c
++++ b/src/vulkan/runtime/vk_android.c
+@@ -501,6 +501,9 @@
+                                device->physical->android_ubwc_storage))
+       gralloc_usage |= GRALLOC_USAGE_PRIVATE_0;
+ 
++   mesa_logi("tu-swapchain: format=%d usage=0x%x ubwc=%d", format, image_usage,
++             !!(gralloc_usage & GRALLOC_USAGE_PRIVATE_0));
++
+    *out_gralloc_usage = gralloc_usage;
+ 
+    return VK_SUCCESS;
