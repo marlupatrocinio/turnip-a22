@@ -1,0 +1,22 @@
+--- a/src/freedreno/vulkan/tu_image.cc	2026-11-18 12:56:10.000000000 -0300
++++ b/src/freedreno/vulkan/tu_image.cc	2026-12-17 10:28:22.000000000 -0300
+@@ -610,6 +610,19 @@
+       if (!tu6_mutable_format_list_ubwc_compatible(device->physical_device->info,
+                                                    fmt_list)) {
+          bool mutable_ubwc_fc = device->physical_device->info->props.ubwc_all_formats_compatible;
++         {
++            char list[512] = "";
++            size_t len = 0;
++            for (uint32_t i = 0; fmt_list && i < fmt_list->viewFormatCount && len < sizeof(list) - 64; i++)
++               len += snprintf(list + len, sizeof(list) - len, "%s%s", i ? "," : "",
++                               util_format_short_name(vk_format_to_pipe_format(fmt_list->pViewFormats[i])));
++            mesa_logi("tu-fmtlist: %ux%ux%u mips=%u layers=%u %s usage=0x%x flags=0x%x ubwc=%d list=[%s]",
++                      image->vk.extent.width, image->vk.extent.height, image->vk.extent.depth,
++                      image->vk.mip_levels, image->vk.array_layers,
++                      util_format_short_name(vk_format_to_pipe_format(image->vk.format)),
++                      (unsigned) pCreateInfo->usage, (unsigned) pCreateInfo->flags, ubwc_enabled,
++                      fmt_list ? list : "missing");
++         }
+ 
+          /* NV12 uses a special compression scheme for the Y channel which
+           * doesn't support reinterpretation. We have to fall back to linear

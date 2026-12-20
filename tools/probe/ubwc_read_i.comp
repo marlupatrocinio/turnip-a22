@@ -2,11 +2,20 @@
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0) uniform isampler2D img;
 layout(set = 0, binding = 1, std430) buffer Out { uvec4 o[]; };
-layout(push_constant) uniform PC { uint w; uint h; };
+layout(push_constant) uniform PC { uint w; uint h; uint mode; };
+#define CONV(x) uvec4(x + ivec4(128))
 void main()
 {
     uvec2 p = gl_GlobalInvocationID.xy;
     if (p.x >= w || p.y >= h)
         return;
-    o[p.y * w + p.x] = uvec4(texelFetch(img, ivec2(p), 0) + ivec4(128));
+    vec2 sz = vec2(float(w), float(h));
+    uvec4 v;
+    if (mode == 0u)
+        v = CONV(texelFetch(img, ivec2(p), 0));
+    else if (mode == 1u)
+        v = CONV(texture(img, (vec2(p) + 0.5) / sz));
+    else
+        v = CONV(textureGather(img, (vec2(p) + 1.0) / sz, 0));
+    o[p.y * w + p.x] = v;
 }

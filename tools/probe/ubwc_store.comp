@@ -1,0 +1,30 @@
+#version 450
+layout(local_size_x = 8, local_size_y = 8) in;
+#if KIND == 0
+layout(set = 0, binding = 0, FMT) uniform writeonly uimage2D img;
+#elif KIND == 1
+layout(set = 0, binding = 0, FMT) uniform writeonly iimage2D img;
+#else
+layout(set = 0, binding = 0, FMT) uniform writeonly image2D img;
+#endif
+layout(push_constant) uniform PC { uint w; uint h; uint mode; };
+uint pat(uint x, uint y, uint c)
+{
+    if ((((x >> 5) ^ (y >> 5)) & 1u) != 0u)
+        return (c * 61u + 17u) & 255u;
+    return (x * 13u + y * 7u + c * 61u) & 255u;
+}
+void main()
+{
+    uvec2 p = gl_GlobalInvocationID.xy;
+    if (p.x >= w * 3u / 4u || p.y >= h)
+        return;
+    uvec4 v = uvec4(pat(p.x, p.y, 0u), pat(p.x, p.y, 1u), pat(p.x, p.y, 2u), pat(p.x, p.y, 3u));
+#if KIND == 0
+    imageStore(img, ivec2(p), v);
+#elif KIND == 1
+    imageStore(img, ivec2(p), ivec4(v) - ivec4(128));
+#else
+    imageStore(img, ivec2(p), vec4(v) / 255.0);
+#endif
+}

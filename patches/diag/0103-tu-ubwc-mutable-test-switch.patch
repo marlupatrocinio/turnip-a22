@@ -1,0 +1,46 @@
+--- a/src/freedreno/vulkan/tu_device.h
++++ b/src/freedreno/vulkan/tu_device.h
+@@ -325,6 +325,7 @@
+       uint32_t value;
+    } magic_override[16];
+    uint32_t magic_override_count;
++   uint32_t ubwc_mutable_mode;
+ 
+    struct ir3_compiler *compiler;
+ 
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -2905,6 +2905,11 @@
+    device->physical_device = physical_device;
+    device->device_idx = device->physical_device->device_count++;
+ 
++   const char *ubwc_mutable = os_get_option("TU_UBWC_MUTABLE");
++   if (ubwc_mutable && *ubwc_mutable) {
++      device->ubwc_mutable_mode = strtoul(ubwc_mutable, NULL, 10);
++      mesa_logi("TU_UBWC_MUTABLE: %u", device->ubwc_mutable_mode);
++   }
+    const char *magic = os_get_option("TU_MAGIC_OVERRIDE");
+    while (magic && *magic &&
+           device->magic_override_count < ARRAY_SIZE(device->magic_override)) {
+--- a/src/freedreno/vulkan/tu_image.cc
++++ b/src/freedreno/vulkan/tu_image.cc
+@@ -609,7 +609,8 @@
+          vk_find_struct_const(pCreateInfo->pNext, IMAGE_FORMAT_LIST_CREATE_INFO);
+       if (!tu6_mutable_format_list_ubwc_compatible(device->physical_device->info,
+                                                    fmt_list)) {
+-         bool mutable_ubwc_fc = device->physical_device->info->props.ubwc_all_formats_compatible;
++         bool mutable_ubwc_fc = device->physical_device->info->props.ubwc_all_formats_compatible ||
++                                device->ubwc_mutable_mode;
+          {
+             char list[512] = "";
+             size_t len = 0;
+@@ -672,7 +673,8 @@
+             }
+          } else {
+             is_mutable = true;
+-            if (!format_list_ubwc_possible(device, fmt_list, pCreateInfo))
++            if (!format_list_ubwc_possible(device, fmt_list, pCreateInfo) ||
++                device->ubwc_mutable_mode == 2)
+                ubwc_enabled = false;
+          }
+ 

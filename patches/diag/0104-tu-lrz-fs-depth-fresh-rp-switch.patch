@@ -1,0 +1,40 @@
+--- a/src/freedreno/vulkan/tu_device.h
++++ b/src/freedreno/vulkan/tu_device.h
+@@ -326,6 +326,7 @@
+    } magic_override[16];
+    uint32_t magic_override_count;
+    uint32_t ubwc_mutable_mode;
++   bool lrz_fs_fresh_rp;
+ 
+    struct ir3_compiler *compiler;
+ 
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -2910,6 +2910,10 @@
+       device->ubwc_mutable_mode = strtoul(ubwc_mutable, NULL, 10);
+       mesa_logi("TU_UBWC_MUTABLE: %u", device->ubwc_mutable_mode);
+    }
++   device->lrz_fs_fresh_rp = os_get_option("TU_LRZ_FS_FRESH") &&
++                             atoi(os_get_option("TU_LRZ_FS_FRESH"));
++   if (device->lrz_fs_fresh_rp)
++      mesa_logi("TU_LRZ_FS_FRESH: 1");
+    const char *magic = os_get_option("TU_MAGIC_OVERRIDE");
+    while (magic && *magic &&
+           device->magic_override_count < ARRAY_SIZE(device->magic_override)) {
+--- a/src/freedreno/vulkan/tu_lrz.cc
++++ b/src/freedreno/vulkan/tu_lrz.cc
+@@ -1386,7 +1386,13 @@
+    }
+ 
+    if (disable_lrz_due_to_fs) {
+-      if (cmd->state.lrz.prev_direction != TU_LRZ_UNKNOWN || !cmd->state.lrz.gpu_dir_tracking) {
++      bool fresh_rp = cmd->device->lrz_fs_fresh_rp &&
++                      cmd->vk.level == VK_COMMAND_BUFFER_LEVEL_PRIMARY &&
++                      cmd->state.lrz.image_view &&
++                      !cmd->state.lrz.reuse_previous_state &&
++                      !cmd->state.resuming;
++      if (cmd->state.lrz.prev_direction != TU_LRZ_UNKNOWN || !cmd->state.lrz.gpu_dir_tracking ||
++          fresh_rp) {
+          perf_debug(cmd->device, "Skipping LRZ due to FS");
+          temporary_disable_lrz = true;
+       } else {

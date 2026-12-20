@@ -1,0 +1,23 @@
+--- a/src/vulkan/runtime/vk_android.c
++++ b/src/vulkan/runtime/vk_android.c
+@@ -438,7 +438,8 @@
+    if (!debug_get_bool_option("TU_UBWC_GPU_ONLY", true))
+       return false;
+ 
+-   if (image_usage & VK_IMAGE_USAGE_STORAGE_BIT)
++   if ((image_usage & VK_IMAGE_USAGE_STORAGE_BIT) &&
++       !debug_get_bool_option("VK_ANDROID_UBWC_STORAGE", false))
+       return false;
+ 
+    switch (format) {
+@@ -499,6 +500,10 @@
+    if (vk_android_ubwc_allowed(format, image_usage))
+       gralloc_usage |= GRALLOC_USAGE_PRIVATE_0;
+ 
++   mesa_logi("vk-swapchain-usage: format=%d usage=0x%x gralloc=0x%x ubwc=%d",
++             format, image_usage, gralloc_usage,
++             !!(gralloc_usage & GRALLOC_USAGE_PRIVATE_0));
++
+    *out_gralloc_usage = gralloc_usage;
+ 
+    return VK_SUCCESS;

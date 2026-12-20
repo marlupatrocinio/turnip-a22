@@ -1,0 +1,53 @@
+--- a/src/freedreno/ir3/ir3.c
++++ b/src/freedreno/ir3/ir3.c
+@@ -14,6 +14,7 @@
+ 
+ #include "util/bitscan.h"
+ #include "util/half_float.h"
++#include "util/os_misc.h"
+ #include "util/ralloc.h"
+ #include "util/u_math.h"
+ 
+@@ -192,6 +193,17 @@
+  * Thus, the performance impact of doubling threadsize is quite complicated, and
+  * we use heuristics when the choice is available to us.
+  */
++static unsigned
++ir3_wave_policy(void)
++{
++   static int policy = -1;
++   if (policy < 0) {
++      const char *s = os_get_option("IR3_WAVE_POLICY");
++      policy = s ? atoi(s) : 0;
++   }
++   return policy;
++}
++
+ bool
+ ir3_should_double_threadsize(struct ir3_shader_variant *v, unsigned regs_count)
+ {
+@@ -230,7 +242,11 @@
+        * correlated with dynamic branching).  For fp16 apps, the increased ALU
+        * rate made it worth it regardless.
+        */
+-      if (!v->ir || uses_significant_16bit_alu(v)) {
++      if (ir3_wave_policy() == 2)
++         return false;
++      if (ir3_wave_policy() == 3)
++         return regs_count * 2 <= compiler->reg_size_vec4 / 2;
++      if (!v->ir || uses_significant_16bit_alu(v) || ir3_wave_policy() == 1) {
+          /* Check that doubling the threadsize wouldn't exceed the regfile size */
+          return regs_count * 2 <= compiler->reg_size_vec4;
+       } else {
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -125,6 +125,9 @@
+    _mesa_blake3_update(&ctx, &device->uche_trap_base, sizeof(device->uche_trap_base));
+    _mesa_blake3_update(&ctx, &device->compiler_options,
+                        sizeof(device->compiler_options));
++   const char *wave_policy = os_get_option("IR3_WAVE_POLICY");
++   if (wave_policy)
++      _mesa_blake3_update(&ctx, wave_policy, strlen(wave_policy));
+    _mesa_blake3_final(&ctx, blake3);
+ 
+    memcpy(uuid, blake3, VK_UUID_SIZE);

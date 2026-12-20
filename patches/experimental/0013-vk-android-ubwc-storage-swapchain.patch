@@ -1,0 +1,101 @@
+--- a/src/vulkan/runtime/vk_physical_device.h
++++ b/src/vulkan/runtime/vk_physical_device.h
+@@ -117,6 +117,8 @@
+     * expensive for objects that aren't hit.
+     */
+    const struct vk_pipeline_cache_object_ops *const *pipeline_cache_import_ops;
++
++   bool android_ubwc_storage;
+ };
+ 
+ VK_DEFINE_HANDLE_CASTS(vk_physical_device, base, VkPhysicalDevice,
+--- a/src/vulkan/runtime/vk_android.c
++++ b/src/vulkan/runtime/vk_android.c
+@@ -433,12 +433,13 @@
+ }
+ 
+ static bool
+-vk_android_ubwc_allowed(VkFormat format, VkImageUsageFlags image_usage)
++vk_android_ubwc_allowed(VkFormat format, VkImageUsageFlags image_usage,
++                        bool allow_storage)
+ {
+    if (!debug_get_bool_option("TU_UBWC_GPU_ONLY", true))
+       return false;
+ 
+-   if (image_usage & VK_IMAGE_USAGE_STORAGE_BIT)
++   if ((image_usage & VK_IMAGE_USAGE_STORAGE_BIT) && !allow_storage)
+       return false;
+ 
+    switch (format) {
+@@ -468,15 +469,15 @@
+                     AHARDWAREBUFFER_USAGE_PROTECTED_CONTENT))
+       return ahb_usage;
+ 
+-   if (!vk_android_ubwc_allowed(format, image_usage))
++   if (!vk_android_ubwc_allowed(format, image_usage, false))
+       return ahb_usage;
+ 
+    return ahb_usage | AHARDWAREBUFFER_USAGE_VENDOR_0;
+ }
+ 
+ static VkResult
+-setup_gralloc0_usage(VkFormat format, VkImageUsageFlags image_usage,
+-                     int *out_gralloc_usage)
++setup_gralloc0_usage(struct vk_device *device, VkFormat format,
++                     VkImageUsageFlags image_usage, int *out_gralloc_usage)
+ {
+    const VkImageUsageFlags render_usage =
+       VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+@@ -496,7 +497,8 @@
+    if (!gralloc_usage)
+       return VK_ERROR_FORMAT_NOT_SUPPORTED;
+ 
+-   if (vk_android_ubwc_allowed(format, image_usage))
++   if (vk_android_ubwc_allowed(format, image_usage,
++                               device->physical->android_ubwc_storage))
+       gralloc_usage |= GRALLOC_USAGE_PRIVATE_0;
+ 
+    *out_gralloc_usage = gralloc_usage;
+@@ -505,11 +507,13 @@
+ }
+ 
+ VKAPI_ATTR VkResult VKAPI_CALL
+-vk_common_GetSwapchainGrallocUsageANDROID(VkDevice device, VkFormat format,
++vk_common_GetSwapchainGrallocUsageANDROID(VkDevice _device, VkFormat format,
+                                           VkImageUsageFlags imageUsage,
+                                           int *grallocUsage)
+ {
+-   return setup_gralloc0_usage(format, imageUsage, grallocUsage);
++   VK_FROM_HANDLE(vk_device, device, _device);
++
++   return setup_gralloc0_usage(device, format, imageUsage, grallocUsage);
+ }
+ 
+ 
+@@ -689,12 +693,14 @@
+ 
+ VKAPI_ATTR VkResult VKAPI_CALL
+ vk_common_GetSwapchainGrallocUsage2ANDROID(
+-   VkDevice device, VkFormat format, VkImageUsageFlags imageUsage,
++   VkDevice _device, VkFormat format, VkImageUsageFlags imageUsage,
+    VkSwapchainImageUsageFlagsANDROID swapchainImageUsage,
+    uint64_t *grallocConsumerUsage, uint64_t *grallocProducerUsage)
+ {
++   VK_FROM_HANDLE(vk_device, device, _device);
+    int gralloc_usage;
+-   VkResult result = setup_gralloc0_usage(format, imageUsage, &gralloc_usage);
++   VkResult result =
++      setup_gralloc0_usage(device, format, imageUsage, &gralloc_usage);
+    if (result != VK_SUCCESS)
+       return result;
+ 
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -1861,6 +1861,7 @@
+    tu_get_properties(device, &device->vk.properties);
+ 
+    device->vk.supported_sync_types = device->sync_types;
++   device->vk.android_ubwc_storage = device->info->props.supports_uav_ubwc;
+ 
+    device->queue_families[device->num_queue_families++] =
+       (struct tu_queue_family) {

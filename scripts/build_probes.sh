@@ -45,6 +45,19 @@ fi
 "$GLSLANG" -V --vn ubwc_read_u_comp_spv -o "$PROBE/ubwc_read_u_comp_spv.h" "$PROBE/ubwc_read_u.comp" >/dev/null
 "$GLSLANG" -V --vn ubwc_read_i_comp_spv -o "$PROBE/ubwc_read_i_comp_spv.h" "$PROBE/ubwc_read_i.comp" >/dev/null
 "$GLSLANG" -V --vn ubwc_read_f_comp_spv -o "$PROBE/ubwc_read_f_comp_spv.h" "$PROBE/ubwc_read_f.comp" >/dev/null
+"$GLSLANG" -V --vn ubwc_raw_comp_spv -o "$PROBE/ubwc_raw_comp_spv.h" "$PROBE/ubwc_raw.comp" >/dev/null
+"$GLSLANG" -V --vn lrz_t_vert_spv -o "$PROBE/lrz_t_vert_spv.h" "$PROBE/lrz_t.vert" >/dev/null
+"$GLSLANG" -V --vn lrz_c_frag_spv -o "$PROBE/lrz_c_frag_spv.h" "$PROBE/lrz_c.frag" >/dev/null
+"$GLSLANG" -V --vn lrz_d_frag_spv -o "$PROBE/lrz_d_frag_spv.h" "$PROBE/lrz_d.frag" >/dev/null
+"$GLSLANG" -V -DKIND=0 -DFMT=rgba8ui --vn ubwc_store_rgba8ui_comp_spv -o "$PROBE/ubwc_store_rgba8ui_comp_spv.h" "$PROBE/ubwc_store.comp" >/dev/null
+"$GLSLANG" -V -DKIND=1 -DFMT=rgba8i --vn ubwc_store_rgba8i_comp_spv -o "$PROBE/ubwc_store_rgba8i_comp_spv.h" "$PROBE/ubwc_store.comp" >/dev/null
+"$GLSLANG" -V -DKIND=2 -DFMT=rgba8 --vn ubwc_store_rgba8_comp_spv -o "$PROBE/ubwc_store_rgba8_comp_spv.h" "$PROBE/ubwc_store.comp" >/dev/null
+"$GLSLANG" -V -DKIND=0 -DFMT=rg8ui --vn ubwc_store_rg8ui_comp_spv -o "$PROBE/ubwc_store_rg8ui_comp_spv.h" "$PROBE/ubwc_store.comp" >/dev/null
+"$GLSLANG" -V -DKIND=2 -DFMT=rg8 --vn ubwc_store_rg8_comp_spv -o "$PROBE/ubwc_store_rg8_comp_spv.h" "$PROBE/ubwc_store.comp" >/dev/null
+"$GLSLANG" -V -DKIND=0 -DFMT=r8ui --vn ubwc_store_r8ui_comp_spv -o "$PROBE/ubwc_store_r8ui_comp_spv.h" "$PROBE/ubwc_store.comp" >/dev/null
+"$GLSLANG" -V -DKIND=0 -DFMT=rgba16ui --vn ubwc_store_rgba16ui_comp_spv -o "$PROBE/ubwc_store_rgba16ui_comp_spv.h" "$PROBE/ubwc_store.comp" >/dev/null
+"$GLSLANG" -V -DKIND=0 -DFMT=rg16ui --vn ubwc_store_rg16ui_comp_spv -o "$PROBE/ubwc_store_rg16ui_comp_spv.h" "$PROBE/ubwc_store.comp" >/dev/null
+"$GLSLANG" -V -DKIND=0 -DFMT=r32ui --vn ubwc_store_r32ui_comp_spv -o "$PROBE/ubwc_store_r32ui_comp_spv.h" "$PROBE/ubwc_store.comp" >/dev/null
 "$GLSLANG" -V --vn gmem_vert_spv -o "$PROBE/gmem_vert_spv.h" "$PROBE/gmem.vert" >/dev/null
 "$GLSLANG" -V --vn gmem_geom_frag_spv -o "$PROBE/gmem_geom_frag_spv.h" "$PROBE/gmem_geom.frag" >/dev/null
 "$GLSLANG" -V --vn gmem_light_frag_spv -o "$PROBE/gmem_light_frag_spv.h" "$PROBE/gmem_light.frag" >/dev/null
@@ -52,7 +65,7 @@ fi
 "$GLSLANG" -V --vn cpu_vert_spv -o "$PROBE/cpu_vert_spv.h" "$PROBE/cpu.vert" >/dev/null
 "$GLSLANG" -V --vn cpu_frag_spv -o "$PROBE/cpu_frag_spv.h" "$PROBE/cpu.frag" >/dev/null
 
-for tool in a22probe a22test a22bench a22gmem a22cpu a22passes a22ubwc; do
+for tool in a22probe a22test a22bench a22gmem a22cpu a22passes a22ubwc a22mut a22lrz; do
     "$CC" --target="aarch64-linux-android$API" --sysroot="$SYSROOT" \
         -I "$PROBE" -O2 -fPIE -pie \
         -o "$OUT/$tool" "$PROBE/$tool.c" -ldl
