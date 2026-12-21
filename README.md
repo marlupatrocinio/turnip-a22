@@ -136,14 +136,8 @@ python scripts/run_deqp.py --driver dist/turnip-a22-26.3.1.adpkg.zip \
 
 ## Repository layout
 
-```
-.github/      CI: build, hardware gate, manual release
-docs/         hardware data, design, build, validation, benchmarks, bug reports
-patches/      Mesa patches (0001-0004, 0010 applied; experimental/, optional/, diag/ are not released)
-scripts/      build, packaging, device gate, dEQP runner, frame capture
-tools/probe/  KGSL/Vulkan probe, functional test, benchmarks, GMEM reproducer
-versions.env  pinned Mesa / NDK / glslang versions
-```
+See [AGENTS.md](AGENTS.md) for where everything lives and
+[patches/CONTEXT.md](patches/CONTEXT.md) for which patches are released.
 
 ## License
 
