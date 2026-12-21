@@ -17,10 +17,7 @@ tools/probe/*_spv.h
 
 # Local packaging output (release assets, not source)
 dist/
-dist-test/
-dist-diag/
-dist-var/
-dist-magic/
+dist*/
 
 # Python
 __pycache__/
