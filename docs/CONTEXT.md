@@ -36,7 +36,7 @@ One job: hold the stable reference for this driver. Open only the doc the task n
 | [UPSTREAM_V39.md](UPSTREAM_V39.md) | review of an upstream driver release |
 
 ## Release notes
-[RELEASE_NOTES_a22.5.md](RELEASE_NOTES_a22.5.md) (current), [RELEASE_NOTES_a22.4.md](RELEASE_NOTES_a22.4.md).
+[RELEASE_NOTES_a22.6.md](RELEASE_NOTES_a22.6.md) (current), [RELEASE_NOTES_a22.5.md](RELEASE_NOTES_a22.5.md), [RELEASE_NOTES_a22.4.md](RELEASE_NOTES_a22.4.md).
 
 ## Check
 Every link in this file resolves: `python -I _tools/links.py --skip src --skip build --skip reverse_turnip --skip winflexbison --skip py --skip glslang` exits 0 (the skips are local downloads and third-party trees). A new doc gets one row here in the same change.

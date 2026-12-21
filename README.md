@@ -30,7 +30,7 @@ per app). It does not replace the system driver and needs no root.
 * **Less GPU work per frame.** Display buffers are compressed (UBWC): about
   6 % less GPU work per frame in BOTW (Eden).
 * **Tested on real hardware.** Every release passes a device check before it
-  is published, and a22.5 also passed the Vulkan CTS render-pass group
+  is published, and a22.5 and a22.6 also passed the Vulkan CTS render-pass group
   ([Validation](#validation)).
 * **Reproducible.** Pinned inputs and deterministic packages: the published
   SHA-256 identifies the exact bytes you download.
@@ -74,9 +74,9 @@ should print `Adreno22`; `a22probe` (built by
 only been tested on Android 15. The package declares `minApi` 35, so front-ends
 refuse it on older Android versions.
 
-## Current release: 26.3.1 (a22.5)
+## Current release: 26.3.1 (a22.6)
 
-Mesa 26.3.1 plus five local patches:
+Mesa 26.3.1 plus seven local patches:
 
 | Patch | Purpose |
 |---|---|
@@ -84,19 +84,12 @@ Mesa 26.3.1 plus five local patches:
 | `0002` | Build fix: POSIX flex/bison when cross-compiling for Android from Windows |
 | `0003` | Build fix: path separators in freedreno's XML-include check on Windows |
 | `0004` | On A7XX, write render-backend static registers on the BR thread only. Removes the `CP: AHB bus error` interrupts (about 255/s in a measured game) caused by BV-thread writes the hardware rejects. |
-| `0010` | Requests Qualcomm UBWC compression for GPU-only Android buffers, including swapchain images allocated by the Android 15 loader. BOTW (Eden): about 6 % less GPU work per frame. Switch off with `debug.mesa.tu.ubwc.gpu.only=false`. |
+| `0010` | Requests Qualcomm UBWC compression for GPU-only Android buffers, including swapchain images allocated by the Android 15 loader. BOTW (Eden): about 6 % less GPU work per frame. a22.6 fixes garbage on mutable-format swapchains (e.g. Metroid Dread in Eden). Switch off with `debug.mesa.tu.ubwc.gpu.only=false`. |
+| `0013` | UBWC also for swapchains written by compute shaders, so the display hardware can rotate them instead of SurfaceFlinger redrawing them on the GPU (about 0.55 ms less GPU time per frame where it applies). |
+| `0014` | Keeps LRZ (early depth rejection) on for the rest of a pass when a fragment shader writes depth in a pass that cleared LRZ itself. Hogwarts Legacy: about 1.3 % less GPU time per frame. |
 
 Apart from 0010, defaults are upstream Mesa's. Release notes:
-[`docs/RELEASE_NOTES_a22.5.md`](docs/RELEASE_NOTES_a22.5.md).
-
-### Known issue
-
-Games whose swapchain allows format changes (for example Metroid Dread in Eden)
-can show block-shaped garbage with a22.5. The fix is in patch 0010 on `main`
-and will ship in the next release. Until then, turn the compression off for
-that game: `adb shell setprop debug.mesa.tu.ubwc.gpu.only false`, then restart
-the front-end (the setting is lost on reboot). Details are in the
-[release notes](docs/RELEASE_NOTES_a22.5.md).
+[`docs/RELEASE_NOTES_a22.6.md`](docs/RELEASE_NOTES_a22.6.md).
 
 ### Artifacts
 
@@ -123,16 +116,17 @@ storage is modified.
 
 ## Validation
 
-Results for the a22.5 package, measured on the Retroid Pocket G2:
+Results for the a22.6 package:
 
 | Check | Result |
 |---|---|
 | Functional gate ([`scripts/device_test.sh`](scripts/device_test.sh)) | pass - compute 64/64, image clear + resolve 262144/262144 pixels |
-| `dEQP-VK.renderpasses.*` (Vulkan CTS 1.4.7.1, 81,687 cases) | 53,450 Pass, 28,215 NotSupported, 22 Fail |
+| `dEQP-VK.renderpasses.*` (Vulkan CTS 1.4.7.1, 81,687 cases) | 53,450 Pass, 28,215 NotSupported, 22 Fail; same as a22.5 |
+| Depth and LRZ groups (fragdepth, depth, fragment_operations, pipeline.monolithic.depth*) | 6,794 Pass, 0 Fail |
 | AHB error interrupts under load | 0 (measured on a22.4; a22.3: about 2,000 per benchmark run) |
-| Play check | BOTW (Eden) and a GameNative title render and run normally |
+| Play check | Hogwarts Legacy (Peanuts Native) and BOTW render and run normally |
 
-Only the render-pass group of the Vulkan CTS has been run so far (the full
+Only the render-pass and depth groups of the Vulkan CTS are run (the full
 suite has 3.2 M cases). The 22 failures are `fragment_density_map ...
 static_subsampled_4_4` cases and are the same in every build tested.
 
