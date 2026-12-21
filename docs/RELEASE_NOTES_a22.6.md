@@ -38,6 +38,9 @@ same view: 15.79 → 15.59 ms GPU time per frame (−1.3 %).
 
 ## Validation of this exact package (26.3.1 + 0001-0004 + 0010 + 0013 + 0014)
 
+Run on the Anbernic RG DDS (Android 16), the project's second test device
+from this release on.
+
 | Check | Result |
 |---|---|
 | Functional gate (`scripts/device_test.sh`) | pass: compute 64/64, image clear + resolve 262144/262144 pixels |

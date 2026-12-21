@@ -62,16 +62,24 @@ Mesa matches this GPU to its Adreno 735 profile; patch 0001 adds an
 exact-match entry so it identifies as `Adreno (TM) 22` with the same
 hardware profile.
 
-**Tested device:** Retroid Pocket G2 (Android 15, SDK 35, kernel 6.1.115). Other
-devices with the same SoC should use the same code path, but they are untested:
+**Test devices:**
+
+| Device | Android | Kernel |
+|---|---|---|
+| Retroid Pocket G2 | 15 (SDK 35) | 6.1.115 |
+| Anbernic RG DDS (dual screen) | 16 (SDK 36) | 6.1.162 |
+
+Both run the same GPU, GPU firmware properties and register programming
+([`docs/HARDWARE_TELEMETRY.md`](docs/HARDWARE_TELEMETRY.md), sections 7-8).
+Other devices with the same SoC should use the same code path, but they are untested:
 differences in kernel (KGSL) version, GPU firmware or Android version can
 change behaviour. To check a device: `adb shell cat /sys/class/kgsl/kgsl-3d0/gpu_model`
 should print `Adreno22`; `a22probe` (built by
 [`scripts/build_probes.sh`](scripts/build_probes.sh)) prints the KGSL `chip_id`, and
 [`scripts/device_test.sh`](scripts/device_test.sh) runs a functional check of a package.
 
-**Android version:** the library is built against API 35 (Android 15) and has
-only been tested on Android 15. The package declares `minApi` 35, so front-ends
+**Android version:** the library is built against API 35 (Android 15) and is
+tested on Android 15 and 16. The package declares `minApi` 35, so front-ends
 refuse it on older Android versions.
 
 ## Current release: 26.3.1 (a22.6)

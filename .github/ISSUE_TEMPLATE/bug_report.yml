@@ -13,7 +13,7 @@ body:
     id: device
     attributes:
       label: Device model
-      placeholder: e.g. Retroid Pocket G2 (Moorechip)
+      placeholder: e.g. Retroid Pocket G2 (Moorechip) or Anbernic RG DDS
     validations:
       required: true
 

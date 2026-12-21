@@ -1,13 +1,13 @@
 # Build provenance — Turnip A22 26.3.1 (a22.6)
 
-## Target device
+## Target devices
 
 | Field | Value |
 |---|---|
-| Model | Retroid Pocket G2 (Moorechip) |
+| Models | Retroid Pocket G2 (Moorechip); Anbernic RG DDS |
 | SoC | Qualcomm Snapdragon G2 Gen 2 (`SG6275P`) |
 | GPU | Adreno (TM) 22, `chip_id 0x43030b00`, `gen7-11-0` (Adreno 735 class) |
-| Android | 15 (SDK 35), kernel 6.1.115-android14-11 |
+| Android | Retroid: 15 (SDK 35), kernel 6.1.115-android14-11; RG DDS: 16 (SDK 36), kernel 6.1.162-android14-11 |
 
 ## Sources
 

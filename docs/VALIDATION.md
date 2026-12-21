@@ -1,7 +1,9 @@
 # On-device validation
 
-Device: Retroid Pocket G2 (Snapdragon G2 Gen 2, `SG6275P`), Android 15 / SDK 35,
-kernel 6.1.115. All tests run over ADB as the `shell` user; `/dev/kgsl-3d0` is
+Devices: Retroid Pocket G2 (Snapdragon G2 Gen 2, `SG6275P`), Android 15 / SDK 35,
+kernel 6.1.115, for the results below unless noted; Anbernic RG DDS (same SoC),
+Android 16 / SDK 36, kernel 6.1.162, for the a22.6 release checks
+([`RELEASE_NOTES_a22.6.md`](RELEASE_NOTES_a22.6.md)). All tests run over ADB as the `shell` user; `/dev/kgsl-3d0` is
 world-writable, no root required.
 
 Test binaries: [`tools/probe/`](../tools/probe) — `a22probe` (KGSL + HAL
