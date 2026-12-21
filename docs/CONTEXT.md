@@ -26,6 +26,7 @@ One job: hold the stable reference for this driver. Open only the doc the task n
 | [EMULATION_TUNING.md](EMULATION_TUNING.md) | turning a game session into evidence for a per-title override |
 | [FIELD_TEST_NMS.md](FIELD_TEST_NMS.md) | No Man's Sky field test, release vs alternatives |
 | [PGO.md](PGO.md) | profile-guided optimization (negative result) |
+| [runbooks/](runbooks/CONTEXT.md) | step-by-step device procedures: driver and props, game benchmark, A/B, CTS |
 
 ## Bugs and upstream
 | Doc | Status |

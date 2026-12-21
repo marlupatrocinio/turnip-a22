@@ -23,6 +23,7 @@ Mesa Turnip (Vulkan) for the Snapdragon G2 Gen 2 / Adreno A22 (chip_id `0x43030b
 | build the release driver | [docs/BUILD.md](docs/BUILD.md), then `scripts/build_turnip_g2gen2.sh` |
 | build a test or diagnostic variant | [patches/CONTEXT.md](patches/CONTEXT.md) |
 | set up a dev machine | [docs/DEV_SETUP.md](docs/DEV_SETUP.md) |
+| run something on a device (driver, props, benchmark, A/B, CTS) | [docs/runbooks/](docs/runbooks/CONTEXT.md) |
 | validate a package (CTS, device gate) | [docs/VALIDATION.md](docs/VALIDATION.md) |
 | measure a game or compare drivers | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) |
 | look up a hardware fact | [docs/HARDWARE_TELEMETRY.md](docs/HARDWARE_TELEMETRY.md) |
