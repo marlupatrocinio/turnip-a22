@@ -5,6 +5,8 @@
 **Mesa Turnip (Vulkan) for devices with the Qualcomm Snapdragon G2 Gen 2 / Adreno (TM) 22 GPU**
 **(KGSL `chip_id 0x43030b00`, `gen7-11-0`).**
 
+[![Build](https://github.com/marlupatrocinio/turnip-a22/actions/workflows/build.yml/badge.svg)](https://github.com/marlupatrocinio/turnip-a22/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/marlupatrocinio/turnip-a22)](https://github.com/marlupatrocinio/turnip-a22/releases/latest)
 [![Mesa](https://img.shields.io/badge/Mesa-26.3.1-2b6cb0)](https://mesa3d.org)
 [![Android](https://img.shields.io/badge/built%20for-API%2035-3ddc84)](https://developer.android.com)
 [![Vulkan](https://img.shields.io/badge/Vulkan-1.4.363-e53e3e)](#validation)
@@ -18,6 +20,31 @@ A build of Mesa's open-source Turnip Vulkan driver, packaged as an Android
 Vulkan HAL for [AdrenoTools](https://github.com/bylaws/libadrenotools)-based
 front-ends (emulators and compatibility layers that load a custom GPU driver
 per app). It does not replace the system driver and needs no root.
+
+## Why use it
+
+* **Made for this GPU.** Mesa only knows the Adreno 22 as a generic Adreno 735.
+  This build identifies it exactly and fixes problems that show up only on it.
+* **Fewer GPU errors.** Patch 0004 removes the `CP: AHB bus error` interrupts
+  (about 255 per second in one game) that upstream Turnip causes on this GPU.
+* **Less GPU work per frame.** Display buffers are compressed (UBWC): about
+  6 % less GPU work per frame in BOTW (Eden).
+* **Tested on real hardware.** Every release passes a device check before it
+  is published, and a22.5 also passed the Vulkan CTS render-pass group
+  ([Validation](#validation)).
+* **Reproducible.** Pinned inputs and deterministic packages: the published
+  SHA-256 identifies the exact bytes you download.
+
+## Quick start
+
+1. Download `turnip-a22-<version>.adpkg.zip` from the
+   [latest release](https://github.com/marlupatrocinio/turnip-a22/releases/latest).
+2. Copy it to the device and import it, still zipped, in your front-end's GPU
+   driver manager (see [Install](#install)).
+3. Select it for the game and restart the front-end fully.
+
+To check the download: `sha256sum -c SHA256SUMS.txt` (the file is attached to
+the release).
 
 ## Supported hardware
 
@@ -61,6 +88,15 @@ Mesa 26.3.1 plus five local patches:
 
 Apart from 0010, defaults are upstream Mesa's. Release notes:
 [`docs/RELEASE_NOTES_a22.5.md`](docs/RELEASE_NOTES_a22.5.md).
+
+### Known issue
+
+Games whose swapchain allows format changes (for example Metroid Dread in Eden)
+can show block-shaped garbage with a22.5. The fix is in patch 0010 on `main`
+and will ship in the next release. Until then, turn the compression off for
+that game: `adb shell setprop debug.mesa.tu.ubwc.gpu.only false`, then restart
+the front-end (the setting is lost on reboot). Details are in the
+[release notes](docs/RELEASE_NOTES_a22.5.md).
 
 ### Artifacts
 
@@ -111,7 +147,7 @@ In-game measurements (45-150 s captures with
 | Hogwarts Legacy (Peanuts Native 0.1.11) | New benchmark title. First session (8.7 min, a22.4 + 0010, driver warning logging on): playable, with short freezes that are probably caused by the logging. A clean capture without logging will be the baseline for future comparisons. |
 | Sleeping Dogs: Definitive Edition benchmark (GameNative) | 52-56 FPS, GPU clock limited by temperature (~910 MHz at 77-87 °C). Mesa renders DXVK/vkd3d games in sysmem mode by default; allowing GMEM (`TU_AUTOTUNE_ALGO=bandwidth`) cost about 35 % more GPU work per frame here. |
 
-## Build
+## Build from source
 
 Linux (CI, WSL) or Windows (Git Bash):
 
@@ -120,10 +156,11 @@ Linux (CI, WSL) or Windows (Git Bash):
 # -> dist/turnip-a22-26.3.1.adpkg.zip, dist/turnip-a22-26.3.1.debug.zip, dist/SHA256SUMS.txt
 ```
 
-Inputs are pinned in [`versions.env`](versions.env) (the Mesa tarball's SHA-256
-is verified); patches are in [`patches/`](patches). Host setup:
-[`docs/DEV_SETUP.md`](docs/DEV_SETUP.md); toolchain and cross file:
-[`docs/BUILD.md`](docs/BUILD.md).
+Inputs are pinned in [`versions.env`](versions.env) (Mesa 26.3.1, NDK r28c,
+API 35, glslang 16.6.0; the Mesa tarball's SHA-256 is verified); patches are in
+[`patches/`](patches). Host setup: [`docs/DEV_SETUP.md`](docs/DEV_SETUP.md);
+toolchain and cross file: [`docs/BUILD.md`](docs/BUILD.md). Test builds with
+extra patches: [`patches/CONTEXT.md`](patches/CONTEXT.md).
 
 Release gate before publishing (device connected over adb):
 
@@ -134,10 +171,33 @@ python scripts/run_deqp.py --driver dist/turnip-a22-26.3.1.adpkg.zip \
     --filter 'dEQP-VK.renderpasses.*' --out results/renderpasses
 ```
 
-## Repository layout
+## Documentation
 
-See [AGENTS.md](AGENTS.md) for where everything lives and
-[patches/CONTEXT.md](patches/CONTEXT.md) for which patches are released.
+| Topic | Where |
+|---|---|
+| Build, dev setup, releasing | [`docs/BUILD.md`](docs/BUILD.md), [`docs/DEV_SETUP.md`](docs/DEV_SETUP.md), [`docs/RELEASING.md`](docs/RELEASING.md) |
+| Validation and the CTS baseline | [`docs/VALIDATION.md`](docs/VALIDATION.md) |
+| Measuring games and comparing drivers | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md), [`docs/runbooks/`](docs/runbooks/CONTEXT.md) |
+| Hardware facts | [`docs/HARDWARE_TELEMETRY.md`](docs/HARDWARE_TELEMETRY.md) |
+| All reference docs | [`docs/CONTEXT.md`](docs/CONTEXT.md) |
+| Repository map | [`AGENTS.md`](AGENTS.md) |
+
+## Getting help
+
+* **Bug or crash:** open an issue with the
+  [driver bug report form](https://github.com/marlupatrocinio/turnip-a22/issues/new?template=bug_report.yml).
+  Include the device, front-end and game, driver version, and a `logcat` taken
+  while the problem happens.
+* **Visual glitch:** say whether it also happens with
+  `debug.mesa.tu.ubwc.gpu.only=false`; that tells compression bugs apart
+  from others.
+* **Questions:** [GitHub issues](https://github.com/marlupatrocinio/turnip-a22/issues).
+
+## Contributing and maintainers
+
+Maintained by [marlupatrocinio](https://github.com/marlupatrocinio). Bug reports
+from other G2 Gen 2 devices are especially useful. Patch rules, test builds and
+the validation every change needs are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
