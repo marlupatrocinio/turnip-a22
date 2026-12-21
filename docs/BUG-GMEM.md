@@ -343,7 +343,7 @@ declared as a loop.
 
 ### Bisect in-game by pass shape (diagnostic driver)
 
-[`patches/diag/0100-tu-gmem-shape-bisect-filter.patch`](../patches/diag/0100-tu-gmem-shape-bisect-filter.patch)
+[`patches/diag/0100-tu-gmem-bisect-diagnostics.patch`](../patches/diag/0100-tu-gmem-bisect-diagnostics.patch)
 adds `TU_GMEM_SHAPE` (Android: `debug.mesa.tu.gmem.shape`, read once per
 process) to `use_sysmem_rendering()`: when set, passes whose framebuffer
 matches go GMEM (after the hard constraints), all others go sysmem.
