@@ -31,8 +31,10 @@ RGB565 has no storage support, so it is unaffected.
 **New patch 0014: LRZ kept for depth-writing shaders in fresh passes.** When
 a fragment shader writes depth in a pass that cleared its own LRZ buffer,
 LRZ (early depth rejection) is now skipped for just those draws instead of
-being turned off for the rest of the pass. Hogwarts Legacy (Peanuts Native),
-same view: 15.79 → 15.59 ms GPU time per frame (−1.3 %).
+being turned off for the rest of the pass. No speed gain is established: the
+one measurement (Hogwarts Legacy, same view, 15.79 → 15.59 ms GPU time per
+frame) is within run-to-run noise. *(Corrected after release: these notes
+first listed it as a 1.3 % gain.)*
 
 **Package metadata:** `packageVersion` 6.
 

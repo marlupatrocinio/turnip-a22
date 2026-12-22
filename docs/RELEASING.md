@@ -69,8 +69,10 @@ fix the cause; a tag is cheap, a bad release is not.
 ## 3. Tag
 
 ```bash
-git add -A
-git commit -m "Turnip A22 26.3.1: deterministic packaging, debug symbols, device gate"
+git status --short              # review first
+git add <each intended path>    # never git add -A
+git diff --cached --name-status # must list everything the release needs
+git commit -m "Release a22.N: ..."
 git push
 git tag -a v26.3.1-a22.5 -m "Turnip A22 26.3.1 (packaging v2)"
 git push origin v26.3.1-a22.5
@@ -81,14 +83,8 @@ move or delete a published one.
 
 ## 4. Publish
 
-Workflow (rebuilds from the tag, then publishes):
-
-```bash
-gh workflow run release.yml -f tag=v26.3.1-a22.5
-gh run watch
-```
-
-or attach the locally gated artifacts (what was actually tested):
+Attach the locally gated artifacts, so the published bytes are the tested ones
+(used for a22.6):
 
 ```bash
 gh release create v26.3.1-a22.5 \
@@ -97,6 +93,15 @@ gh release create v26.3.1-a22.5 \
   dist/SHA256SUMS.txt \
   --title "Turnip A22 26.3.1" \
   --generate-notes
+```
+
+The workflow is the alternative. It **rebuilds** from the tag on Linux, and a
+Linux build has not been shown to be byte-identical to a Windows one, so
+download its package and run the gate on it before announcing:
+
+```bash
+gh workflow run release.yml -f tag=v26.3.1-a22.5
+gh run watch
 ```
 
 If signing is configured, `SHA256SUMS.txt.minisig` is attached automatically by

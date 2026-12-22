@@ -409,8 +409,9 @@ with more than 64 image descriptors.
 
 * Whether the corrupting pass is a specific attachment format, MSAA, or a
   render-pass size threshold — the autotuner's safe choice masks it. CTS
-  render-pass tests (all formats, MSAA, resolves) pass under forced GMEM, so
-  the size / bin-count / attachment-count combination is now the main
-  suspect.
+  render-pass tests (all formats, MSAA, resolves) pass under forced GMEM. The
+  leading hypothesis is an interaction with the undeclared feedback loops
+  above. It is not proven: they were found in the neighbouring passes, not in
+  the 7-attachment pass that step 3 isolated.
 * Whether real A735 hardware is affected (same `chip_id`, same profile); if so,
   this is an upstream descriptor/CCU-layout bug rather than an A22 quirk.

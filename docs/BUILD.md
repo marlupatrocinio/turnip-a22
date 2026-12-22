@@ -94,7 +94,7 @@ SHA256SUMS.txt               hashes of both
 ```
 
 `meta.json`: `schemaVersion: 1`, `name`, `description`, `author`,
-`packageVersion`, `vendor: "Mesa"`, `driverVersion`, `minApi: 28`,
+`packageVersion`, `vendor: "Mesa"`, `driverVersion`, `minApi: 35`,
 `libraryName: "libvulkan_freedreno.so"`.
 
 Guarantees:

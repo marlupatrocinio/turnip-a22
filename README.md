@@ -94,7 +94,7 @@ Mesa 26.3.1 plus seven local patches:
 | `0004` | On A7XX, write render-backend static registers on the BR thread only. Removes the `CP: AHB bus error` interrupts (about 255/s in a measured game) caused by BV-thread writes the hardware rejects. |
 | `0010` | Requests Qualcomm UBWC compression for GPU-only Android buffers, including swapchain images allocated by the Android 15 loader. BOTW (Eden): about 6 % less GPU work per frame. a22.6 fixes garbage on mutable-format swapchains (e.g. Metroid Dread in Eden). Switch off with `debug.mesa.tu.ubwc.gpu.only=false`. |
 | `0013` | UBWC also for swapchains written by compute shaders, so the display hardware can rotate them instead of SurfaceFlinger redrawing them on the GPU (about 0.55 ms less GPU time per frame where it applies). |
-| `0014` | Keeps LRZ (early depth rejection) on for the rest of a pass when a fragment shader writes depth in a pass that cleared LRZ itself. Hogwarts Legacy: about 1.3 % less GPU time per frame. |
+| `0014` | Keeps LRZ (early depth rejection) on for the rest of a pass when a fragment shader writes depth in a pass that cleared LRZ itself. Checked for correctness; no speed gain established (the one game measurement was within noise). |
 
 Apart from 0010, defaults are upstream Mesa's. Release notes:
 [`docs/RELEASE_NOTES_a22.6.md`](docs/RELEASE_NOTES_a22.6.md).

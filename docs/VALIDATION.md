@@ -58,7 +58,9 @@ engine and tiled→linear resolve.
 image clear+resolve: PASS (262144/262144 pixels correct)
 ```
 
-## 4. Shipped package
+## 4. Shipped package (a22.3, historical)
+
+Hashes of later packages are in each release's `SHA256SUMS.txt`.
 
 The stripped library inside `turnip-a22-26.3.0.adpkg.zip` is byte-identical to
 the validated one:
@@ -109,6 +111,9 @@ Result on `turnip-a22-26.3.0.adpkg.zip`:
 | submit round-trip | 0.240 ms |
 
 ## 8. Vulkan CTS baseline (dEQP-VK 1.4.7.1)
+
+First recorded on a22.3, below. a22.5 and a22.6 give the same render-pass
+counts and the same 22 failures; see their release notes.
 
 Driver: `turnip-a22-26.3.0.adpkg.zip` (a22.3, `f308afd4…`), default
 autotuner, no `TU_DEBUG`. Run with `scripts/run_deqp.py` on 2026-11-25.

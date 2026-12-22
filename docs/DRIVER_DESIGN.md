@@ -100,9 +100,7 @@ meson.build:52: ERROR: Building Mesa with LTO is not supported.
 ```
 
 This is an upstream policy decision, not a missing flag; forcing LTO by patching
-the check would produce a driver upstream explicitly considers unsupported (the
-Vulkan HAL has to export a fixed symbol set, and Mesa's `--gc-sections` +
-version-script link plus ThinLTO has historically broken the ICD/HMI surface).
+the check would produce a driver upstream explicitly considers unsupported.
 Both packages therefore ship `-O3` without LTO. Do not expect a size or speed
 win from re-enabling it; if you want a project-level PGO/LTO experiment, keep it
 out of release packages.
@@ -139,11 +137,13 @@ cost model over draw-call bandwidth.
 * Upstream driconf already pins `tu_autotune_algorithm="prefer_sysmem"` for
   DXVK/VKD3D-Proton — the correct default for desktop titles on a small-GMEM
   part, and it is baked into the binary through `driconf_static.h`.
-* For native Android emulators the useful experiments are
-  `TU_AUTOTUNE_ALGO=prefer_gmem` (favour tiling, less resolve traffic) and
-  `TU_AUTOTUNE_FLAGS=big_gmem,tune_small`. These are runtime env vars; they are
-  documented rather than hard-coded because without per-title measurements a
-  baked-in choice is a guess.
+* For native Android emulators the open experiments are
+  `TU_AUTOTUNE_FLAGS=tune_small` and `TU_AUTOTUNE_ALGO=profiled`. Both can move
+  passes to GMEM, so check the picture as well as the speed. Do not use
+  `TU_AUTOTUNE_ALGO=prefer_gmem` or `TU_AUTOTUNE_FLAGS=big_gmem` in games:
+  forcing GMEM corrupts BOTW ([BUG-GMEM.md](BUG-GMEM.md)). These are runtime
+  settings, not defaults: without per-title measurements a baked-in choice is a
+  guess.
 
 ## 5. ISA tuning: why `armv9-a` crashed and `armv8.6-a` works
 
