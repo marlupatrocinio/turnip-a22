@@ -15,11 +15,14 @@ device logs. Compare two runs with --baseline <other results.csv>.
 import argparse
 import csv
 import fnmatch
+import io
 import os
+import queue
 import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import zipfile
 
@@ -99,21 +102,21 @@ def list_cases(envs, pattern, mustpass):
     return [l[6:].strip() for l in out.splitlines() if l.startswith("TEST: ")]
 
 
-def run_chunk(envs, cases, timeout, raw):
-    adb("shell", f"rm -f {DEV_DIR}/caselist.txt")
+def run_chunk(envs, cases, timeout, raw, slot=0):
+    listfile = f"{DEV_DIR}/caselist{slot}.txt"
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
         f.write("\n".join(cases) + "\n")
         local = f.name
-    adb("push", local, f"{DEV_DIR}/caselist.txt")
+    adb("push", local, listfile)
     os.unlink(local)
     try:
-        r = adb("shell", deqp_cmd(envs, f"--deqp-caselist-file={DEV_DIR}/caselist.txt") + " 2>&1",
+        r = adb("shell", deqp_cmd(envs, f"--deqp-caselist-file={listfile}") + " 2>&1",
                 check=False, timeout=timeout)
         out, timed_out = r.stdout, False
     except subprocess.TimeoutExpired as e:
         out = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
         timed_out = True
-        adb("shell", "pkill -9 deqp-vk", check=False)
+        adb("shell", f"pkill -9 -f caselist{slot}.txt", check=False)
     raw.write(out)
     results, current = {}, None
     for line in out.splitlines():
@@ -130,6 +133,37 @@ def run_chunk(envs, cases, timeout, raw):
     return results
 
 
+def run_parallel(a, cases, results, raw, t0):
+    """Run chunks on a.jobs processes. Returns the cases to run again serially:
+    every failure, and whatever a dead process left behind."""
+    chunks = queue.Queue()
+    for i in range(0, len(cases), a.chunk):
+        chunks.put(cases[i:i + a.chunk])
+    lock = threading.Lock()
+
+    def worker(slot):
+        while True:
+            try:
+                chunk = chunks.get_nowait()
+            except queue.Empty:
+                return
+            buf = io.StringIO()
+            got = run_chunk(a.env, chunk, a.timeout, buf, slot)
+            with lock:
+                raw.write(buf.getvalue())
+                results.update(got)
+                print(f"  {len(results)}/{len(cases)}  {time.time()-t0:.0f}s", flush=True)
+
+    threads = [threading.Thread(target=worker, args=(i + 1,)) for i in range(a.jobs)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    again = [c for c in cases if c not in results or results[c][0] in FAILING]
+    print(f"  re-running {len(again)} cases serially")
+    return again
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--driver", required=True, help=".so or .adpkg.zip")
@@ -138,6 +172,8 @@ def main():
     ap.add_argument("--env", action="append", default=[], help="VAR=value, repeatable")
     ap.add_argument("--out", required=True)
     ap.add_argument("--chunk", type=int, default=500)
+    ap.add_argument("--jobs", type=int, default=1,
+                    help="deqp processes at once; failures are re-run one at a time")
     ap.add_argument("--timeout", type=int, default=600, help="seconds per chunk")
     repo = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
     default_deqp = (os.path.join(repo, "build", "deqp") if os.name == "nt"
@@ -167,6 +203,8 @@ def main():
     t0 = time.time()
     with open(os.path.join(a.out, "raw.log"), "w") as raw:
         pending = list(cases)
+        if a.jobs > 1:
+            pending = run_parallel(a, cases, results, raw, t0)
         while pending:
             chunk = pending[:a.chunk]
             r0 = gpu_resets()

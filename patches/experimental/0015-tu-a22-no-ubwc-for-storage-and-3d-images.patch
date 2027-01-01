@@ -1,0 +1,23 @@
+--- a/src/freedreno/common/freedreno_devices.py
++++ b/src/freedreno/common/freedreno_devices.py
+@@ -1210,7 +1210,7 @@
+         GPUId(chip_id=0xffff43030E01, name="Adreno (TM) 735"),
+     ], A6xxGPUInfo(
+         CHIP.A7XX,
+-        [a7xx_base, a7xx_gen2, GPUProps(enable_tp_ubwc_flag_hint = True)],
++        [a7xx_base, a7xx_gen2, GPUProps(enable_tp_ubwc_flag_hint = True, supports_uav_ubwc = False)],
+         num_ccu = 3,
+         tile_align_w = 96,
+         tile_align_h = 32,
+--- a/src/freedreno/vulkan/tu_image.cc
++++ b/src/freedreno/vulkan/tu_image.cc
+@@ -365,6 +365,9 @@
+        vk_format_get_plane_count(format) == 1)
+       return false;
+ 
++   if (type == VK_IMAGE_TYPE_3D && info->props.enable_tp_ubwc_flag_hint)
++      return false;
++
+    if (type == VK_IMAGE_TYPE_3D && mip_levels > 1) {
+       if (device) {
+          perf_debug(

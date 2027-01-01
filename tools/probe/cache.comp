@@ -1,0 +1,21 @@
+#version 450
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(constant_id = 0) const int SEED = 1;
+layout(set = 0, binding = 0) buffer B { vec4 v[]; } b;
+vec4 mixer(vec4 p, int k)
+{
+    vec4 q = fract(p * (0.13 + float(k) * 0.017) + float(SEED) * 0.0071);
+    q += dot(q, q.wzyx + 19.19 + float(SEED));
+    return mix(sin(q.xyzw * q.wxyz), sqrt(abs(q)), step(0.5, fract(q.zwxy)));
+}
+void main()
+{
+    uint i = gl_GlobalInvocationID.x + gl_GlobalInvocationID.y * 64u;
+    vec4 a = b.v[i], c = b.v[i + 1u];
+    for (int k = 0; k < 12; k++) {
+        a = mixer(a + c, k + SEED % 7);
+        if (a.x > c.y) c = mixer(c, k * 3) * a.yzwx;
+        else c = exp2(-abs(a)) + c.wzyx;
+    }
+    b.v[i] = a + c;
+}

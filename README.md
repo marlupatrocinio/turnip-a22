@@ -7,7 +7,7 @@
 
 [![Build](https://github.com/marlupatrocinio/turnip-a22/actions/workflows/build.yml/badge.svg)](https://github.com/marlupatrocinio/turnip-a22/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/marlupatrocinio/turnip-a22)](https://github.com/marlupatrocinio/turnip-a22/releases/latest)
-[![Mesa](https://img.shields.io/badge/Mesa-26.3.1-2b6cb0)](https://mesa3d.org)
+[![Mesa](https://img.shields.io/badge/Mesa-26.3.3-2b6cb0)](https://mesa3d.org)
 [![Android](https://img.shields.io/badge/built%20for-API%2035-3ddc84)](https://developer.android.com)
 [![Vulkan](https://img.shields.io/badge/Vulkan-1.4.363-e53e3e)](#validation)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -30,7 +30,7 @@ per app). It does not replace the system driver and needs no root.
 * **Less GPU work per frame.** Display buffers are compressed (UBWC): about
   6 % less GPU work per frame in BOTW (Eden).
 * **Tested on real hardware.** Every release passes a device check before it
-  is published, and a22.5 and a22.6 also passed the Vulkan CTS render-pass group
+  is published, and releases since a22.5 also passed the Vulkan CTS render-pass group
   ([Validation](#validation)).
 * **Reproducible.** Pinned inputs and deterministic packages: the published
   SHA-256 identifies the exact bytes you download.
@@ -82,9 +82,9 @@ should print `Adreno22`; `a22probe` (built by
 tested on Android 15 and 16. The package declares `minApi` 35, so front-ends
 refuse it on older Android versions.
 
-## Current release: 26.3.1 (a22.6)
+## Current release: 26.3.3 (a22.7)
 
-Mesa 26.3.1 plus seven local patches:
+Mesa 26.3.3 plus eleven local patches:
 
 | Patch | Purpose |
 |---|---|
@@ -95,16 +95,19 @@ Mesa 26.3.1 plus seven local patches:
 | `0010` | Requests Qualcomm UBWC compression for GPU-only Android buffers, including swapchain images allocated by the Android 15 loader. BOTW (Eden): about 6 % less GPU work per frame. a22.6 fixes garbage on mutable-format swapchains (e.g. Metroid Dread in Eden). Switch off with `debug.mesa.tu.ubwc.gpu.only=false`. |
 | `0013` | UBWC also for swapchains written by compute shaders, so the display hardware can rotate them instead of SurfaceFlinger redrawing them on the GPU (about 0.55 ms less GPU time per frame where it applies). |
 | `0014` | Keeps LRZ (early depth rejection) on for the rest of a pass when a fragment shader writes depth in a pass that cleared LRZ itself. Checked for correctness; no speed gain established (the one game measurement was within noise). |
+| `0016` | Turns on Mesa's existing `ubwc_coherency_quirk` (used for the Adreno 750) for A22. Fixes wrong data when a shader reads back a compressed storage image. |
+| `0017` | Backport of upstream Mesa ce116a01, 62c89fff and 98d11362: occlusion query results are written before the query is marked ready. |
+| `0018` | Fast clear for `loadOp` CLEAR and `vkCmdClearColorImage`, adapted from upstream Mesa 7a43431e. Less GPU work for clears without tiling; no fps gain measured in games. |
+| `0019` | Backport of upstream Mesa 88b01a7c, a1715ff7 and 2cf3bd78: cheaper pipeline and descriptor binds (about 9 % less driver CPU time per recorded draw with 0018, synthetic test). |
 
-Apart from 0010, defaults are upstream Mesa's. Release notes:
-[`docs/RELEASE_NOTES_a22.6.md`](docs/RELEASE_NOTES_a22.6.md).
+Release notes: [`docs/RELEASE_NOTES_a22.7.md`](docs/RELEASE_NOTES_a22.7.md).
 
 ### Artifacts
 
 | File | Contents |
 |---|---|
-| `turnip-a22-26.3.1.adpkg.zip` | `meta.json` + stripped `libvulkan_freedreno.so` |
-| `turnip-a22-26.3.1.debug.zip` | `libvulkan_freedreno.so.debug` (build-id matched) |
+| `turnip-a22-26.3.3.adpkg.zip` | `meta.json` + stripped `libvulkan_freedreno.so` |
+| `turnip-a22-26.3.3.debug.zip` | `libvulkan_freedreno.so.debug` (build-id matched) |
 | `SHA256SUMS.txt` | hashes of both (archives are deterministic) |
 
 ## Install
@@ -118,24 +121,23 @@ front-end's GPU driver manager, then select it:
 
 Other AdrenoTools front-ends (e.g. Winlator) use the same package format but
 have not been tested. Restart the front-end fully after switching drivers. The
-driver reports device name `Adreno (TM) 22` and driver version 26.3.1. Removing
+driver reports device name `Adreno (TM) 22` and driver version 26.3.3. Removing
 it is done in the same driver manager; nothing outside the app's private
 storage is modified.
 
 ## Validation
 
-Results for the a22.6 package:
+Results for the a22.7 package, the same on both test devices:
 
 | Check | Result |
 |---|---|
 | Functional gate ([`scripts/device_test.sh`](scripts/device_test.sh)) | pass - compute 64/64, image clear + resolve 262144/262144 pixels |
-| `dEQP-VK.renderpasses.*` (Vulkan CTS 1.4.7.1, 81,687 cases) | 53,450 Pass, 28,215 NotSupported, 22 Fail; same as a22.5 |
-| Depth and LRZ groups (fragdepth, depth, fragment_operations, pipeline.monolithic.depth*) | 6,794 Pass, 0 Fail |
+| `dEQP-VK.renderpasses.*` (Vulkan CTS 1.4.7.1, 81,687 cases) | 53,450 Pass, 28,215 NotSupported, 22 Fail; same as a22.6 |
+| Image, clear, draw, query, depth and synchronization groups, plus a random sample of pipeline, binding and robustness cases (151,587 cases) | 100,736 Pass, 50,851 NotSupported, 0 Fail |
 | AHB error interrupts under load | 0 (measured on a22.4; a22.3: about 2,000 per benchmark run) |
-| Play check | Hogwarts Legacy (Peanuts Native) and BOTW render and run normally |
+| Play check | Breath of the Wild (Eden Duo) and No Man's Sky (GameNative) render and run normally |
 
-Only the render-pass and depth groups of the Vulkan CTS are run (the full
-suite has 3.2 M cases). The 22 failures are `fragment_density_map ...
+Only part of the Vulkan CTS is run (the full suite has 3.2 M cases). The 22 failures are `fragment_density_map ...
 static_subsampled_4_4` cases and are the same in every build tested.
 
 In-game measurements (45-150 s captures with
@@ -155,10 +157,10 @@ Linux (CI, WSL) or Windows (Git Bash):
 
 ```bash
 ./scripts/build_turnip_g2gen2.sh
-# -> dist/turnip-a22-26.3.1.adpkg.zip, dist/turnip-a22-26.3.1.debug.zip, dist/SHA256SUMS.txt
+# -> dist/turnip-a22-26.3.3.adpkg.zip, dist/turnip-a22-26.3.3.debug.zip, dist/SHA256SUMS.txt
 ```
 
-Inputs are pinned in [`versions.env`](versions.env) (Mesa 26.3.1, NDK r28c,
+Inputs are pinned in [`versions.env`](versions.env) (Mesa 26.3.3, NDK r28c,
 API 35, glslang 16.6.0; the Mesa tarball's SHA-256 is verified); patches are in
 [`patches/`](patches). Host setup: [`docs/DEV_SETUP.md`](docs/DEV_SETUP.md);
 toolchain and cross file: [`docs/BUILD.md`](docs/BUILD.md). Test builds with
@@ -168,8 +170,8 @@ Release gate before publishing (device connected over adb):
 
 ```bash
 bash scripts/build_probes.sh
-bash scripts/device_test.sh dist/turnip-a22-26.3.1.adpkg.zip
-python scripts/run_deqp.py --driver dist/turnip-a22-26.3.1.adpkg.zip \
+bash scripts/device_test.sh dist/turnip-a22-26.3.3.adpkg.zip
+python scripts/run_deqp.py --driver dist/turnip-a22-26.3.3.adpkg.zip \
     --filter 'dEQP-VK.renderpasses.*' --out results/renderpasses
 ```
 

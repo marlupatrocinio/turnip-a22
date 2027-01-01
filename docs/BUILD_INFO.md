@@ -1,4 +1,4 @@
-# Build provenance — Turnip A22 26.3.1 (a22.6)
+# Build provenance — Turnip A22 26.3.3 (a22.7)
 
 ## Target devices
 
@@ -13,10 +13,10 @@
 
 | Component | Version |
 |---|---|
-| Mesa | 26.3.1 (`archive.mesa3d.org`, sha256 `4e4e438e…` pinned in `versions.env` and verified by the build) |
+| Mesa | 26.3.3 (`archive.mesa3d.org`, sha256 `36d5dd6f…` pinned in `versions.env` and verified by the build) |
 | Android NDK | r28c — clang 19.0.1, target `aarch64-linux-android35` |
 | glslang | 16.6.0 (Turnip needs >= 12.2 for BVH shaders) |
-| Patches | `0001` A22 device id, `0002` POSIX flex for Android, `0003` XML-include lint path fix, `0004` A7XX RB static regs on BR only, `0010` UBWC for GPU-only Android buffers, `0013` UBWC for storage swapchains, `0014` LRZ skip for FS depth writes in fresh passes |
+| Patches | `0001` A22 device id, `0002` POSIX flex for Android, `0003` XML-include lint path fix, `0004` A7XX RB static regs on BR only, `0010` UBWC for GPU-only Android buffers, `0013` UBWC for storage swapchains, `0014` LRZ skip for FS depth writes in fresh passes, `0016` UBWC coherency quirk, `0017` occlusion query ordering (backport), `0018` fast clear, `0019` cheaper pipeline and descriptor binds (backport) |
 
 ## Meson configuration
 

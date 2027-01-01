@@ -64,8 +64,13 @@ fi
 "$GLSLANG" -V --vn gmem_light_tex_frag_spv -o "$PROBE/gmem_light_tex_frag_spv.h" "$PROBE/gmem_light_tex.frag" >/dev/null
 "$GLSLANG" -V --vn cpu_vert_spv -o "$PROBE/cpu_vert_spv.h" "$PROBE/cpu.vert" >/dev/null
 "$GLSLANG" -V --vn cpu_frag_spv -o "$PROBE/cpu_frag_spv.h" "$PROBE/cpu.frag" >/dev/null
+"$GLSLANG" -V --vn cache_comp_spv -o "$PROBE/cache_comp_spv.h" "$PROBE/cache.comp" >/dev/null
 
-for tool in a22probe a22test a22bench a22gmem a22cpu a22passes a22ubwc a22mut a22lrz; do
+"$GLSLANG" -V --vn perf_fs_spv -o "$PROBE/perf_fs_spv.h" "$PROBE/perf_fs.frag" >/dev/null
+"$GLSLANG" -V --vn perf_cs2d_spv -o "$PROBE/perf_cs2d_spv.h" "$PROBE/perf_cs2d.comp" >/dev/null
+"$GLSLANG" -V --vn perf_wave_spv -o "$PROBE/perf_wave_spv.h" "$PROBE/perf_wave.frag" >/dev/null
+
+for tool in a22probe a22test a22bench a22gmem a22cpu a22passes a22ubwc a22mut a22lrz a22cache a22perf; do
     "$CC" --target="aarch64-linux-android$API" --sysroot="$SYSROOT" \
         -I "$PROBE" -O2 -fPIE -pie \
         -o "$OUT/$tool" "$PROBE/$tool.c" -ldl

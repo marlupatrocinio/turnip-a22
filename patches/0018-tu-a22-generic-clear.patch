@@ -1,0 +1,71 @@
+diff --git a/src/freedreno/common/freedreno_dev_info.h b/src/freedreno/common/freedreno_dev_info.h
+index f02f6ce..68e971c 100644
+--- a/src/freedreno/common/freedreno_dev_info.h
++++ b/src/freedreno/common/freedreno_dev_info.h
+@@ -415,6 +415,8 @@ struct fd_dev_info {
+       /* Whether a single clear blit could be used for both sysmem and gmem.*/
+       bool has_generic_clear;
+ 
++      bool draw_clear_attachments;
++
+       /* a750 has a bug where writing and then reading a UBWC-compressed UAV
+        * requires flushing UCHE. This is reproducible in many CTS tests, for
+        * example dEQP-VK.image.load_store.with_format.2d.*.
+diff --git a/src/freedreno/common/freedreno_devices.py b/src/freedreno/common/freedreno_devices.py
+index 5adb8df..753b19f 100644
+--- a/src/freedreno/common/freedreno_devices.py
++++ b/src/freedreno/common/freedreno_devices.py
+@@ -1211,7 +1211,10 @@ add_gpus([
+     ], A6xxGPUInfo(
+         CHIP.A7XX,
+         [a7xx_base, a7xx_gen2, GPUProps(enable_tp_ubwc_flag_hint = True,
+-                                        ubwc_coherency_quirk = True)],
++                                        ubwc_coherency_quirk = True,
++                                        has_generic_clear = True,
++                                        draw_clear_attachments = True,
++                                        QCTDD12766770 = True)],
+         num_ccu = 3,
+         tile_align_w = 96,
+         tile_align_h = 32,
+diff --git a/src/freedreno/vulkan/tu_clear_blit.cc b/src/freedreno/vulkan/tu_clear_blit.cc
+index 5ae6692..750366a 100644
+--- a/src/freedreno/vulkan/tu_clear_blit.cc
++++ b/src/freedreno/vulkan/tu_clear_blit.cc
+@@ -5272,6 +5272,7 @@ tu_CmdClearAttachments(VkCommandBuffer commandBuffer,
+    }
+ 
+    if (cmd->device->physical_device->info->props.has_generic_clear &&
++       !cmd->device->physical_device->info->props.draw_clear_attachments &&
+        /* Both having predication and not knowing layout could be solved
+         * by cs patching, which is exactly what prop driver is doing.
+         * We don't implement it because we don't expect a reasonable impact.
+diff --git a/src/freedreno/vulkan/tu_pass.cc b/src/freedreno/vulkan/tu_pass.cc
+index 8076bf4..71ca74f 100644
+--- a/src/freedreno/vulkan/tu_pass.cc
++++ b/src/freedreno/vulkan/tu_pass.cc
+@@ -589,7 +589,8 @@ tu_render_pass_cond_config(struct tu_device *device,
+    /* With generic clears CmdClearAttachments isn't a draw and doesn't
+     * contribute to bin's geometry.
+     */
+-   if (device->physical_device->info->props.has_generic_clear)
++   if (device->physical_device->info->props.has_generic_clear &&
++       !device->physical_device->info->props.draw_clear_attachments)
+       return;
+ 
+    for (uint32_t i = 0; i < pass->attachment_count; i++) {
+diff --git a/src/freedreno/vulkan/tu_query_pool.cc b/src/freedreno/vulkan/tu_query_pool.cc
+index c389b67..d79078e 100644
+--- a/src/freedreno/vulkan/tu_query_pool.cc
++++ b/src/freedreno/vulkan/tu_query_pool.cc
+@@ -1598,6 +1598,11 @@ emit_end_occlusion_query(struct tu_cmd_buffer *cmdbuf,
+        */
+       cs = &cmdbuf->draw_epilogue_cs;
+ 
++   if (cmdbuf->device->physical_device->info->props.has_generic_clear) {
++      tu_emit_event_write<CHIP>(cmdbuf, cs, FD_CCU_CLEAN_DEPTH);
++      tu_emit_event_write<CHIP>(cmdbuf, cs, FD_CCU_INVALIDATE_DEPTH);
++   }
++
+    if (cmdbuf->device->physical_device->info->props.has_event_write_sample_count) {
+       /* ZPASS_DONE with write_accum_sample_count_diff accumulates the result asynchronously,
+        * and WFI/WFM/WAIT_FOR_MEM_WRITES don't waits for that write to land.

@@ -1,0 +1,24 @@
+#version 450
+layout(local_size_x_id = 1, local_size_y_id = 2) in;
+layout(constant_id = 0) const int KIND = 0;
+layout(set = 0, binding = 0) uniform sampler2D src;
+layout(set = 0, binding = 1, rgba8) uniform writeonly image2D dst8;
+layout(set = 0, binding = 2, rgba16f) uniform writeonly image2D dst16;
+layout(set = 0, binding = 3, rgba16f) uniform image3D vol;
+void main()
+{
+    if (KIND == 2) {
+        ivec3 q = ivec3(gl_GlobalInvocationID);
+        vec2 uv = (vec2(q.xy) + 0.5) / vec2(imageSize(vol).xy);
+        vec4 c = textureLod(src, uv, 0.0);
+        imageStore(vol, q, c * exp(-float(q.z) * 0.03));
+        return;
+    }
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    vec2 sz = vec2(textureSize(src, 0));
+    vec4 c = vec4(0);
+    for (int i = -4; i <= 4; i++)
+        c += textureLod(src, (vec2(p) + vec2(float(i) * 1.5, float(i)) + 0.5) / sz, 0.0) * (5.0 - abs(float(i)));
+    c /= 25.0;
+    if (KIND == 0) imageStore(dst8, p, c); else imageStore(dst16, p, c);
+}

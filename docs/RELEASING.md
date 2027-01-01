@@ -35,8 +35,8 @@ ls -lh dist
 Expected artifacts (all deterministic, see §6):
 
 ```
-turnip-a22-26.3.1.adpkg.zip
-turnip-a22-26.3.1.debug.zip
+turnip-a22-26.3.3.adpkg.zip
+turnip-a22-26.3.3.debug.zip
 SHA256SUMS.txt
 ```
 
@@ -46,7 +46,7 @@ Local (device attached, faster):
 
 ```bash
 bash scripts/build_probes.sh
-bash scripts/device_test.sh dist/turnip-a22-26.3.1.adpkg.zip
+bash scripts/device_test.sh dist/turnip-a22-26.3.3.adpkg.zip
 ```
 
 Expected tail:
@@ -60,7 +60,7 @@ PASS: driver gate satisfied
 Or via CI once the package is on a release/tag:
 
 ```
-Actions → device-test → Run workflow → tag: v26.3.1-a22.5
+Actions → device-test → Run workflow → tag: v26.3.3-a22.7
 ```
 
 **Do not continue if the gate fails.** Record the output in the issue tracker and
@@ -74,8 +74,8 @@ git add <each intended path>    # never git add -A
 git diff --cached --name-status # must list everything the release needs
 git commit -m "Release a22.N: ..."
 git push
-git tag -a v26.3.1-a22.5 -m "Turnip A22 26.3.1 (packaging v2)"
-git push origin v26.3.1-a22.5
+git tag -a v26.3.3-a22.7 -m "Turnip A22 26.3.3 (packaging v2)"
+git push origin v26.3.3-a22.7
 ```
 
 Tags are immutable. If something is wrong after pushing, cut the next tag; never
@@ -87,11 +87,11 @@ Attach the locally gated artifacts, so the published bytes are the tested ones
 (used for a22.6):
 
 ```bash
-gh release create v26.3.1-a22.5 \
-  dist/turnip-a22-26.3.1.adpkg.zip \
-  dist/turnip-a22-26.3.1.debug.zip \
+gh release create v26.3.3-a22.7 \
+  dist/turnip-a22-26.3.3.adpkg.zip \
+  dist/turnip-a22-26.3.3.debug.zip \
   dist/SHA256SUMS.txt \
-  --title "Turnip A22 26.3.1" \
+  --title "Turnip A22 26.3.3" \
   --generate-notes
 ```
 
@@ -100,7 +100,7 @@ Linux build has not been shown to be byte-identical to a Windows one, so
 download its package and run the gate on it before announcing:
 
 ```bash
-gh workflow run release.yml -f tag=v26.3.1-a22.5
+gh workflow run release.yml -f tag=v26.3.3-a22.7
 gh run watch
 ```
 
@@ -110,9 +110,9 @@ the workflow; for a manual release add it explicitly.
 ## 5. Verify
 
 ```bash
-gh release view v26.3.1-a22.5
+gh release view v26.3.3-a22.7
 # download one asset and compare
-curl -L -o /tmp/a.zip "$(gh release view v26.3.1-a22.5 --json assets -q '.assets[] | select(.name|endswith("turnip-a22-26.3.1.adpkg.zip")) | .url')"
+curl -L -o /tmp/a.zip "$(gh release view v26.3.3-a22.7 --json assets -q '.assets[] | select(.name|endswith("turnip-a22-26.3.3.adpkg.zip")) | .url')"
 sha256sum /tmp/a.zip   # must match SHA256SUMS.txt
 minisign -Vm SHA256SUMS.txt -p minisign.pub   # if signed
 ```
@@ -129,7 +129,7 @@ minisign -Vm SHA256SUMS.txt -p minisign.pub   # if signed
   only contain `meta.json` + the driver. Symbolize a tombstone address with:
 
   ```bash
-  unzip turnip-a22-26.3.1.debug.zip
+  unzip turnip-a22-26.3.3.debug.zip
   llvm-symbolizer --obj=libvulkan_freedreno.so.debug 0xb90f3c
   ```
 

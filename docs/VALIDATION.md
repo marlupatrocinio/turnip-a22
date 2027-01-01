@@ -2,8 +2,8 @@
 
 Devices: Retroid Pocket G2 (Snapdragon G2 Gen 2, `SG6275P`), Android 15 / SDK 35,
 kernel 6.1.115, for the results below unless noted; Anbernic RG DDS (same SoC),
-Android 16 / SDK 36, kernel 6.1.162, for the a22.6 release checks
-([`RELEASE_NOTES_a22.6.md`](RELEASE_NOTES_a22.6.md)). All tests run over ADB as the `shell` user; `/dev/kgsl-3d0` is
+Android 16 / SDK 36, kernel 6.1.162, for the a22.6 and a22.7 release checks
+([a22.6](RELEASE_NOTES_a22.6.md), [a22.7](RELEASE_NOTES_a22.7.md)). All tests run over ADB as the `shell` user; `/dev/kgsl-3d0` is
 world-writable, no root required.
 
 Test binaries: [`tools/probe/`](../tools/probe) — `a22probe` (KGSL + HAL
@@ -112,7 +112,7 @@ Result on `turnip-a22-26.3.0.adpkg.zip`:
 
 ## 8. Vulkan CTS baseline (dEQP-VK 1.4.7.1)
 
-First recorded on a22.3, below. a22.5 and a22.6 give the same render-pass
+First recorded on a22.3, below. a22.5, a22.6 and a22.7 give the same render-pass
 counts and the same 22 failures; see their release notes.
 
 Driver: `turnip-a22-26.3.0.adpkg.zip` (a22.3, `f308afd4…`), default

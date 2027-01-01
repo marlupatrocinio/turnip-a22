@@ -70,14 +70,20 @@ Interpretation:
 
 * Mesa's **in-process** cache works: the second pipeline for the same shader
   costs ~0.1 ms instead of ~1.5 ms.
-* **No cross-process cache** is written: the cache directory stays empty and the
-  next process pays the full 1.5 ms again, with or without
-  `MESA_SHADER_CACHE_DIR`. Compiling a trivial shader is ~1.5 ms; real DXVK
-  shaders are far more expensive, which is why first-run stutter is dominated by
-  the front-end's `VkPipelineCache` handling, not by the driver's own cache.
-* Therefore: for emulation layers, make sure the front-end persists
-  `VkPipelineCache` to disk (Winlator/Eden do this in their own settings). There
-  is no driver-side switch to make this happen for them.
+* **Mesa's on-disk cache is off by default on Android**, so the next process
+  pays the full cost again. `MESA_SHADER_CACHE_DIR` alone does not turn it on
+  (rows above); `MESA_SHADER_CACHE_DISABLE=false` does.
+* With it on, `a22cache` (200 distinct compute pipelines, 26.3.3 test build,
+  3 rounds) gives:
+
+  | Case | 200 pipelines |
+  |---|---|
+  | disk cache off | 652-653 ms |
+  | on, first process | 708-711 ms |
+  | on, second process | 5-7 ms |
+
+  This is a shell test. It has not been tried inside a game, where the app needs
+  a directory it can write to and may already keep its own `VkPipelineCache`.
 
 ### What would reduce stutter further
 
@@ -116,6 +122,45 @@ build is 2-4 %, so smaller differences are noise):
 
 `a22cpu` is the benchmark for any further driver-CPU change (flags, LTO,
 PGO, code changes).
+
+## GPU micro-benchmark (`a22perf`, 2026-12-25)
+
+[`tools/probe/a22perf.c`](../tools/probe/a22perf.c) times clears, image writes
+and shader cases with GPU timestamps and prints a checksum of the output, so
+two builds are compared for speed and correctness together. Results are
+thousands of GPU cycles (time x clock), median of 3 alternating rounds, Retroid
+Pocket G2. "Before" is the a22.7 test 3 build, "after" adds
+patches 0016-0019. The output checksum is the same in every row.
+
+| Case (1280x720 unless noted) | Before | After | Change |
+|---|---|---|---|
+| 24 passes with colour + depth `loadOp` CLEAR | 2887 | 538 | -81 % |
+| same, 256x256 render area | 292 | 79 | -73 % |
+| 24 x `vkCmdClearColorImage` | 967 | 496 | -49 % |
+| 200 x `vkCmdClearAttachments`, 16x16 | 246 | 134 | -46 % |
+| compute write, then read by blit (x4) | 1273 | 1112 | -13 % |
+| four or twelve full-screen draws, five shaders | | | -1 to -9 % |
+| compute writes without a read | | | within 1 % |
+| 12 LOAD passes that touch one corner | 196 | 195 | same |
+
+* The clear gain is for passes rendered in sysmem. With `TU_DEBUG=gmem` the
+  pass clears are unchanged (they were already fast); only
+  `vkCmdClearColorImage` gains.
+* The draw and `vkCmdClearAttachments` cases gain only because each starts with
+  a cleared pass.
+* Scale: about 0.1 ms per cleared full-size 720p pass at 800-950 MHz.
+* Upstream's version of the fast clear also turns off skipping of load/store
+  for empty tiles. On A22 with `TU_DEBUG=gmem` that made the LOAD-pass case
+  2.4x slower (458 to 1082), so 0018 keeps the skip.
+
+Driver CPU cost on the same two builds (`a22cpu`, 3 alternating rounds):
+
+| Build | record ns/draw | rp ns/pass | update ns |
+|---|---|---|---|
+| before | 164.3 / 167.0 / 166.5 | 1334 / 1313 / 1361 | 12.5 / 12.5 / 12.5 |
+| after | 150.1 / 153.4 / 150.5 | 1132 / 1114 / 1184 | 12.4 / 12.4 / 12.4 |
+
+These are synthetic cases. No fps gain was measured in games.
 
 ## What this says (and does not)
 
